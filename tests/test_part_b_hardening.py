@@ -168,6 +168,15 @@ def test_ingest_gate_saturation_is_backpressure(monkeypatch):
     assert result and getattr(result[0], "error_code", None) == "BACKPRESSURE"
 
 
+def test_ffprobe_probe_args_never_use_ffmpeg_duration_flag():
+    from agent_voice.ingest import _input_args, _probe_input_args
+
+    probe = _probe_input_args("wav", 8)
+    assert "-t" not in probe
+    decode = _input_args("wav", 60.0, 8)
+    assert decode[-2:] == ["-t", "60.000"]
+
+
 def test_malformed_wav_error_is_sanitized(client):
     response = client.post(
         "/v1/voice-drafts",
