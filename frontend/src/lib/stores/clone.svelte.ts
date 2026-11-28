@@ -20,7 +20,14 @@ import { toasts } from '#lib/stores/toasts.svelte.js';
 export type CloneStep = 'sample' | 'review' | 'save';
 export type CloneMode = 'create' | 'add-sample';
 
-export const MIN_TRIM_SECONDS = 0.5;
+export const MIN_TRIM_SECONDS = 3;
+export const MAX_TRIM_SECONDS = 30;
+export const DEFAULT_TRIM_SECONDS = 10;
+
+/** A long upload opens with the first ten seconds selected, never the full clip. */
+export function defaultTrimEnd(duration: number): number {
+	return Math.min(Math.max(0, duration), DEFAULT_TRIM_SECONDS);
+}
 const ACCEPTED_AUDIO = /\.(wav|mp3|flac|ogg|oga|opus|m4a|aac|webm|mp4|mov|mkv)$/i;
 
 function languageOptions(): string[] {
@@ -73,7 +80,8 @@ class CloneStore {
 		return (
 			this.trimStart >= 0 &&
 			this.trimEnd <= this.duration + 0.001 &&
-			this.trimEnd - this.trimStart >= MIN_TRIM_SECONDS
+			this.trimEnd - this.trimStart >= MIN_TRIM_SECONDS &&
+			this.trimEnd - this.trimStart <= MAX_TRIM_SECONDS
 		);
 	}
 
@@ -180,7 +188,7 @@ class CloneStore {
 			const draft = await this.task.promise;
 			this.draft = draft;
 			this.trimStart = 0;
-			this.trimEnd = draft.durationSec;
+			this.trimEnd = defaultTrimEnd(draft.durationSec);
 			this.transcript = draft.suggestedTranscript ?? '';
 			if (draft.suggestedTranscriptLanguage) {
 				this.language = draft.suggestedTranscriptLanguage;
@@ -221,7 +229,7 @@ class CloneStore {
 
 	resetTrim(): void {
 		this.trimStart = 0;
-		this.trimEnd = this.duration;
+		this.trimEnd = defaultTrimEnd(this.duration);
 	}
 
 	async beginFromCapture(capture: CaptureSummary): Promise<void> {
@@ -233,7 +241,7 @@ class CloneStore {
 			const draft = await captureToDraft(capture.id);
 			this.draft = draft;
 			this.trimStart = 0;
-			this.trimEnd = draft.durationSec;
+			this.trimEnd = defaultTrimEnd(draft.durationSec);
 			this.transcript = draft.suggestedTranscript ?? '';
 			this.step = 'review';
 			this.name = capture.title ? `${capture.title} voice` : '';

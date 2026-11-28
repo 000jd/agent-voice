@@ -83,6 +83,27 @@ test('live Studio flow: speak, clone, transcription and library', async ({ page 
 	).toBeVisible();
 });
 
+test('long upload opens with a saveable ten-second trim', async ({ page }) => {
+	await page.goto('/ui/voices');
+	await page.getByRole('button', { name: 'Clone voice', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Clone a voice' });
+	await dialog.locator('#clone-file').setInputFiles({
+		name: 'long-reference.wav',
+		mimeType: 'audio/wav',
+		buffer: wavBuffer(31.44)
+	});
+	const trim = dialog.getByRole('button', { name: 'Check and trim', exact: true });
+	await expect(trim).toBeEnabled({ timeout: 20_000 });
+	await trim.click();
+	await expect(dialog.locator('#trim-end')).toHaveValue('10.00');
+	await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+	await dialog.locator('#clone-name').fill(`QA long ${Date.now()}`);
+	await dialog.getByRole('checkbox').last().check();
+	await dialog.getByRole('button', { name: 'Save voice', exact: true }).click();
+	await expect(dialog.getByText('Voice saved')).toBeVisible({ timeout: 20_000 });
+	await dialog.getByRole('button', { name: 'Done', exact: true }).last().click();
+});
+
 test('records a microphone clip with Chromium fake media', async ({ page }) => {
 	await page.goto('/ui/voices');
 	await page.getByRole('button', { name: 'Clone voice', exact: true }).click();
@@ -90,7 +111,7 @@ test('records a microphone clip with Chromium fake media', async ({ page }) => {
 	await dialog.getByRole('button', { name: 'Record', exact: true }).click();
 	const stop = dialog.getByRole('button', { name: 'Stop', exact: true });
 	await expect(stop).toBeVisible({ timeout: 10_000 });
-	await page.waitForTimeout(2_000);
+	await page.waitForTimeout(4_000);
 	await stop.click();
 	await expect(dialog.getByRole('button', { name: 'Use recording', exact: true })).toBeVisible({
 		timeout: 10_000

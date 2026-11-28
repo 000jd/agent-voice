@@ -12,7 +12,12 @@
 	import { requestBlob } from '#lib/api/client.js';
 	import { draftAudioPath } from '#lib/api/drafts.js';
 	import { formatClock, formatDb, formatPercent } from '#lib/format.js';
-	import { clone, MIN_TRIM_SECONDS, type CloneStep } from '#lib/stores/clone.svelte.js';
+	import {
+		clone,
+		MAX_TRIM_SECONDS,
+		MIN_TRIM_SECONDS,
+		type CloneStep
+	} from '#lib/stores/clone.svelte.js';
 	import { studio } from '#lib/stores/studio.svelte.js';
 
 	const steps: { id: CloneStep; label: string }[] = [
@@ -267,9 +272,18 @@
 				</span>
 			</div>
 
-			{#if clone.trimLength < 3}
-				<p class="text-[11px] leading-4 text-warning">
-					Under three seconds rarely clones well. Extend the selection if the clip allows it.
+			{#if clone.trimLength < MIN_TRIM_SECONDS}
+				<p class="text-[11px] leading-4 text-warning" role="status">
+					Select at least {MIN_TRIM_SECONDS} seconds; the daemon rejects shorter references.
+				</p>
+			{:else if clone.trimLength > MAX_TRIM_SECONDS}
+				<p class="text-[11px] leading-4 text-warning" role="alert">
+					Selection is {formatClock(clone.trimLength)}; the maximum is {MAX_TRIM_SECONDS}s. Move the
+					end handle left to save this voice.
+				</p>
+			{:else if clone.trimLength > 10}
+				<p class="text-[11px] leading-4 text-ink-secondary">
+					{formatClock(clone.trimLength)} is valid, but 3–10 seconds is the cloning sweet spot.
 				</p>
 			{/if}
 

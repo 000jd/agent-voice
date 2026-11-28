@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SseParser } from '#lib/api/events.js';
 import type { EngineSummary, PresetVoice, VoiceSummary } from '#lib/api/types.js';
+import { defaultTrimEnd } from '#lib/stores/clone.svelte.js';
 import { buildSpeakRequest, defaultSpeakConfig, validateSpeak } from '#lib/speak.js';
 import { filterPresets, initials, uniquePresets, voiceCompatibility } from '#lib/voices.js';
 
@@ -110,6 +111,14 @@ describe('voice helpers', () => {
 		});
 		expect(uniquePresets([preset('Ryan'), preset('Ryan')])).toHaveLength(1);
 		expect(filterPresets([preset('Ryan'), preset('Serena')], 'all', 'ser')).toHaveLength(1);
+	});
+});
+
+describe('clone trim defaults', () => {
+	it('opens a long upload with the first ten seconds selected', () => {
+		expect(defaultTrimEnd(31.44)).toBe(10);
+		expect(defaultTrimEnd(4)).toBe(4);
+		expect(defaultTrimEnd(0)).toBe(0);
 	});
 });
 
