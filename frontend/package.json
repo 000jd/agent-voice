@@ -27,7 +27,7 @@
 		"lint:fix": "prettier --write . && eslint . --fix",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"test:e2e": "bun run build:web && playwright test",
+		"test:e2e": "bun run build:web && playwright test e2e/accessibility.spec.ts e2e/navigation.spec.ts e2e/studio.spec.ts && playwright test e2e/visual.spec.ts",
 		"build:web": "cd .. && uv run python scripts/build_web.py",
 		"demo:seed": "cd .. && uv run python scripts/seed_demo.py",
 		"gen:api": "cd .. && uv run python scripts/export_openapi.py --output frontend/openapi.json && cd frontend && bunx openapi-typescript openapi.json -o src/lib/api/schema.d.ts --alphabetize",

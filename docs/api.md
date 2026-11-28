@@ -124,6 +124,7 @@ A request-body validation failure is a `422` whose `error_code` is also
 | `DELETE` | `/v1/voices/{voice_id}` | Delete a voice |
 | `POST` | `/v1/voices/{voice_id}/samples` | Add a sample; `make_primary` mirrors it to `ref.wav` |
 | `DELETE` | `/v1/voices/{voice_id}/samples/{sample_id}` | Remove a non-last sample |
+| `POST` | `/v1/voices/{voice_id}/retranscribe` | Re-align the reference transcript with the stored reference audio |
 | `POST` | `/v1/voices/{voice_id}/preview` | Short cached voice preview |
 | `POST` | `/v1/voices/design` | Design a voice from a description |
 | `POST` | `/v1/clone` | Alias for `POST /v1/voices` with a free-form body |
@@ -169,7 +170,11 @@ signature sniffing and forced-demuxer validation. It returns the canonical
 duration, 240 waveform peaks, a quality report and an optional ASR transcript. The
 draft is temporary and quota-bounded. Commit it with
 `POST /v1/voices {"draft_id", "name", "consent": true, "trim": {...}}`; the
-browser never sends a server path. `POST /v1/voices/{id}/samples` adds more
+browser never sends a server path. When the supplied `ref_text` is the draft's
+auto-filled full-recording transcript and a trim is present, the daemon
+re-transcribes the trimmed clip before saving; a user-edited transcript is
+preserved. `POST /v1/voices/{id}/retranscribe` performs the same repair for an
+existing voice. `POST /v1/voices/{id}/samples` adds more
 references and `make_primary` mirrors one to `ref.wav`. Current engines declare
 `max_ref_samples: 1`, so extra samples are retained but not mixed.
 

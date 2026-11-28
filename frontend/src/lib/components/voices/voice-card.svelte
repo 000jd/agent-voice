@@ -14,6 +14,7 @@
 		onuse,
 		onrename,
 		onsample,
+		onretranscribe,
 		onexport,
 		ondelete
 	}: {
@@ -24,6 +25,7 @@
 		onuse: () => void;
 		onrename: () => void;
 		onsample: () => void;
+		onretranscribe: () => void;
 		onexport: () => void;
 		ondelete: () => void;
 	} = $props();
@@ -73,6 +75,14 @@
 					onclick={() => run(onsample)}
 				>
 					Add sample
+				</button>
+				<button
+					type="button"
+					class="btn btn-ghost btn-sm justify-start"
+					role="menuitem"
+					onclick={() => run(onretranscribe)}
+				>
+					Re-transcribe reference
 				</button>
 				<button
 					type="button"

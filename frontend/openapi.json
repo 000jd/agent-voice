@@ -5549,6 +5549,47 @@
         ]
       }
     },
+    "/v1/voices/{voice_id}/retranscribe": {
+      "post": {
+        "description": "Re-align a voice's reference transcript with its actual reference audio.",
+        "operationId": "retranscribe_reference_v1_voices__voice_id__retranscribe_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voice_id",
+            "required": true,
+            "schema": {
+              "title": "Voice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retranscribe Reference",
+        "tags": [
+          "voices"
+        ]
+      }
+    },
     "/v1/voices/{voice_id}/samples": {
       "post": {
         "operationId": "add_sample_v1_voices__voice_id__samples_post",

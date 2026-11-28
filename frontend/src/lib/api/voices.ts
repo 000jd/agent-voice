@@ -71,6 +71,13 @@ export async function patchVoice(voiceId: string, patch: VoicePatch): Promise<Cr
 	return parseCreatedVoice(unwrap(result, `/v1/voices/${voiceId}`));
 }
 
+export async function retranscribeVoice(voiceId: string): Promise<CreatedVoice> {
+	const result = (await api['/v1/voices/{voice_id}/retranscribe'].POST({
+		params: { path: { voice_id: voiceId } }
+	})) as Parameters<typeof unwrap>[0];
+	return parseCreatedVoice(unwrap(result, `/v1/voices/${voiceId}/retranscribe`));
+}
+
 export async function deleteVoice(voiceId: string): Promise<void> {
 	const result = (await api['/v1/voices/{voice_id}'].DELETE({
 		params: { path: { voice_id: voiceId } }

@@ -12,7 +12,8 @@
 		exportVoice,
 		importVoice,
 		patchVoice,
-		previewVoice
+		previewVoice,
+		retranscribeVoice
 	} from '#lib/api/voices.js';
 	import type { ApiErrorPayload, PresetVoice, VoiceSummary } from '#lib/api/types.js';
 	import { clipFromPreview } from '#lib/clips.js';
@@ -154,6 +155,16 @@
 			downloadBlob(`${sanitizeFilename(voice.name)}.voice.zip`, blob);
 		} catch (error) {
 			toasts.error('Export failed', describeApiError(error).message);
+		}
+	}
+
+	async function repairTranscript(voice: VoiceSummary): Promise<void> {
+		try {
+			await retranscribeVoice(voice.id);
+			await studio.refreshVoices();
+			toasts.success('Reference transcript repaired', voice.name);
+		} catch (error) {
+			toasts.error('Re-transcription failed', describeApiError(error).message);
 		}
 	}
 
@@ -345,6 +356,7 @@
 										onuse={() => useVoice(voice)}
 										onrename={() => openRename(voice)}
 										onsample={() => clone.begin('add-sample', voice)}
+										onretranscribe={() => void repairTranscript(voice)}
 										onexport={() => void exportCard(voice)}
 										ondelete={() => askDelete(voice)}
 									/>

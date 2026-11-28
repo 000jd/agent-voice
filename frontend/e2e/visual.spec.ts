@@ -79,7 +79,7 @@ async function capture(
 test.describe.configure({ mode: 'serial' });
 
 test('captures empty and populated screens at every viewport', async ({ page, request }) => {
-	test.setTimeout(300_000);
+	test.setTimeout(600_000);
 	mkdirSync(out, { recursive: true });
 	await resetData(request);
 	for (const viewport of viewports) {

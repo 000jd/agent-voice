@@ -43,8 +43,8 @@ def _settings(tmp_path: Path, **overrides) -> Settings:
     return Settings(**base)
 
 
-def _wav() -> bytes:
-    t = np.linspace(0, 3, SR * 3, endpoint=False)
+def _wav(seconds: float = 3) -> bytes:
+    t = np.linspace(0, seconds, int(SR * seconds), endpoint=False)
     buffer = io.BytesIO()
     sf.write(
         buffer,
@@ -166,6 +166,97 @@ def test_ingest_gate_saturation_is_backpressure(monkeypatch):
         thread.start()
         thread.join(timeout=2)
     assert result and getattr(result[0], "error_code", None) == "BACKPRESSURE"
+
+
+def test_trimmed_clone_replaces_the_full_upload_transcript(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from agent_voice.api import routes_voices
+
+    uploaded = client.post(
+        "/v1/voice-drafts", files={"file": ("a.wav", _wav(5), "audio/wav")}
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    draft = uploaded.json()
+    calls: list[str] = []
+
+    async def fake_transcribe(_ctx, **kwargs):
+        calls.append(str(kwargs["audio_path"]))
+        return SimpleNamespace(text="Transcript of the trimmed four seconds.")
+
+    monkeypatch.setattr(routes_voices, "transcribe_media", fake_transcribe)
+    created = client.post(
+        "/v1/voices",
+        json={
+            "name": "Trimmed transcript",
+            "draft_id": draft["draft_id"],
+            "trim": {"start_sec": 0, "end_sec": 4},
+            "ref_text": draft["suggested_transcript"] or "",
+            "consent": True,
+        },
+    )
+    assert created.status_code == 200, created.text
+    assert calls
+    assert created.json()["ref_text"] == "Transcript of the trimmed four seconds."
+    assert "trimmed" in calls[0]
+
+
+def test_manual_transcript_is_not_overwritten(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from agent_voice.api import routes_voices
+
+    uploaded = client.post(
+        "/v1/voice-drafts", files={"file": ("b.wav", _wav(5), "audio/wav")}
+    )
+    draft = uploaded.json()
+
+    async def fake_transcribe(_ctx, **_kwargs):
+        return SimpleNamespace(text="server transcript")
+
+    monkeypatch.setattr(routes_voices, "transcribe_media", fake_transcribe)
+    created = client.post(
+        "/v1/voices",
+        json={
+            "name": "Manual transcript",
+            "draft_id": draft["draft_id"],
+            "trim": {"start_sec": 0, "end_sec": 4},
+            "ref_text": "This is the user's own transcript.",
+            "consent": True,
+        },
+    )
+    assert created.status_code == 200, created.text
+    assert created.json()["ref_text"] == "This is the user's own transcript."
+
+
+def test_retranscribe_repairs_an_existing_voice(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from agent_voice.api import routes_voices
+
+    uploaded = client.post(
+        "/v1/voice-drafts", files={"file": ("c.wav", _wav(4), "audio/wav")}
+    )
+    created = client.post(
+        "/v1/voices",
+        json={
+            "name": "Repair me",
+            "draft_id": uploaded.json()["draft_id"],
+            "ref_text": "a stale full-recording transcript",
+            "consent": True,
+        },
+    )
+    voice_id = created.json()["voice_id"]
+
+    async def fake_transcribe(_ctx, **_kwargs):
+        return SimpleNamespace(text="A correct short transcript.")
+
+    monkeypatch.setattr(routes_voices, "transcribe_media", fake_transcribe)
+    repaired = client.post(f"/v1/voices/{voice_id}/retranscribe")
+    assert repaired.status_code == 200, repaired.text
+    assert repaired.json()["ref_text"] == "A correct short transcript."
+    detail = client.get(f"/v1/voices/{voice_id}").json()
+    assert detail["samples"][0]["ref_text"] == "A correct short transcript."
 
 
 def test_ffprobe_probe_args_never_use_ffmpeg_duration_flag():

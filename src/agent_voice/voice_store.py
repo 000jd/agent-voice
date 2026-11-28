@@ -439,6 +439,26 @@ class VoiceStore:
         finally:
             shutil.rmtree(staging, ignore_errors=True)
 
+    def set_ref_text(self, voice_id: str, ref_text: str) -> VoiceMetadata:
+        """Replace the primary reference transcript and clear stale prompts."""
+        metadata = self.get(voice_id)
+        if len(ref_text) > self.max_ref_text_chars:
+            raise AgentVoiceError(
+                ErrorCode.TEXT_TOO_LONG,
+                f"ref_text is {len(ref_text)} characters, limit is {self.max_ref_text_chars}",
+                "Shorten the transcript.",
+            )
+        metadata.ref_text = ref_text
+        metadata.samples = [
+            sample.model_copy(update={"ref_text": ref_text})
+            if sample.is_primary
+            else sample
+            for sample in self.samples_for(metadata)
+        ]
+        self.invalidate_prompts(voice_id)
+        self._write_metadata(metadata)
+        return metadata
+
     def promote_sample(self, voice_id: str, sample_id: str) -> VoiceMetadata:
         metadata = self.get(voice_id)
         samples = list(self.samples_for(metadata))

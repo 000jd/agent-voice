@@ -50,6 +50,12 @@ packaged UI without making Python users install Node."
   visual system is original; tokens, accessibility and anti-slop rules are documented
   in `docs/frontend/design-system.md`. Opening a `/ui` screen no longer leaks
   exception paths; `/docs` and `/openapi*` require the token when a key is configured.
+- **Trim-aware reference transcripts.** A trimmed clone no longer keeps the
+  auto-transcript of the full upload: the daemon re-transcribes the selected clip
+  when the transcript is untouched, while preserving a user-edited transcript.
+  Existing voices can be repaired with `POST /v1/voices/{id}/retranscribe` or the
+  **Re-transcribe reference** card action. This fixes cloned voices that spoke the
+  reference transcript before the requested line.
 - **Studio verification.** Daemon-served Playwright covers the live speak/clone/
   transcribe/library flow, both themes and four viewports, Axe with zero serious or
   critical findings, and 99 committed screenshots under `docs/frontend/screenshots/`.

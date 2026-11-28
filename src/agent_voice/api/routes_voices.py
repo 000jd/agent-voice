@@ -30,6 +30,7 @@ from ..schemas import (
     VoiceSampleRequest,
 )
 from ..security import resolve_ref_audio_path
+from ..services.transcribe_service import transcribe_media
 from ..services.voice_design_service import render_design
 from ..services.voice_service import commit_prepared, detail, prepare_from_draft, summary
 
@@ -48,7 +49,57 @@ def _confined_path(request: Request, raw_path: str) -> Path:
     )
 
 
-def _create_model(
+async def _resolve_draft_transcript(
+    ctx,
+    *,
+    draft,
+    prepared: Path,
+    ref_text: str,
+    x_vector_only: bool,
+    language: str,
+    trim,
+) -> str:
+    """A trimmed draft needs a transcript of the trimmed audio, not the source.
+
+    The upload's suggested transcript covers the full recording. Reusing it
+    after a trim tells an ICL clone to speak words that are no longer in the
+    reference. Preserve a user-edited transcript; regenerate only the
+    auto-filled one (or an empty one).
+    """
+    if x_vector_only or trim is None:
+        return ref_text
+    suggested = (draft.suggested_transcript or "").strip()
+    current = ref_text.strip()
+    if current and current != suggested:
+        return ref_text
+    try:
+        from .routing import resolve_asr_target
+
+        target = resolve_asr_target(
+            settings=ctx.settings,
+            registry=ctx.registry,
+            engine=None,
+            model=None,
+        )
+        result = await transcribe_media(
+            ctx,
+            audio_path=prepared,
+            target=target,
+            language=None if language in {"", "Auto"} else language,
+            word_timestamps=False,
+            hotwords=None,
+            project=None,
+            export_srt=False,
+            agent_id=None,
+            already_16k=False,
+            capture=False,
+        )
+        return result.text.strip() or ref_text
+    except Exception:  # noqa: BLE001 - a missing ASR engine must not block a save
+        return ref_text
+
+
+async def _create_model(
     payload: CloneVoiceRequest,
     request: Request,
     *,
@@ -56,15 +107,25 @@ def _create_model(
 ) -> VoiceMetadata:
     ctx = request.app.state.ctx
     if payload.draft_id is not None:
+        draft = ctx.drafts.get(payload.draft_id)
         prepared, cleanup = prepare_from_draft(
             ctx, draft_id=payload.draft_id, trim=payload.trim
         )
         try:
+            ref_text = await _resolve_draft_transcript(
+                ctx,
+                draft=draft,
+                prepared=prepared,
+                ref_text=payload.ref_text,
+                x_vector_only=payload.x_vector_only,
+                language=payload.language,
+                trim=payload.trim,
+            )
             return commit_prepared(
                 ctx,
                 name=payload.name,
                 prepared_wav=prepared,
-                ref_text=payload.ref_text,
+                ref_text=ref_text,
                 x_vector_only=payload.x_vector_only,
                 language=payload.language,
                 notes=payload.notes,
@@ -93,13 +154,13 @@ async def create_voice_from_payload(
     if "overwrite" in payload:
         overwrite = bool(payload["overwrite"])
     request_model = CloneVoiceRequest(**payload)
-    metadata = _create_model(request_model, request, overwrite=overwrite)
+    metadata = await _create_model(request_model, request, overwrite=overwrite)
     return metadata.model_dump(mode="json")
 
 
 @router.post("/v1/voices")
 async def create_voice(payload: CloneVoiceRequest, request: Request, overwrite: bool = False):
-    metadata = _create_model(payload, request, overwrite=overwrite)
+    metadata = await _create_model(payload, request, overwrite=overwrite)
     return metadata.model_dump(mode="json")
 
 
@@ -134,6 +195,43 @@ async def patch_voice(voice_id: str, payload: VoicePatchRequest, request: Reques
     return metadata.model_dump(mode="json")
 
 
+@router.post("/v1/voices/{voice_id}/retranscribe")
+async def retranscribe_reference(voice_id: str, request: Request):
+    """Re-align a voice's reference transcript with its actual reference audio."""
+    ctx = request.app.state.ctx
+    metadata = ctx.voices.get(voice_id)
+    from .routing import resolve_asr_target
+
+    target = resolve_asr_target(
+        settings=ctx.settings,
+        registry=ctx.registry,
+        engine=None,
+        model=None,
+    )
+    result = await transcribe_media(
+        ctx,
+        audio_path=ctx.voices.ref_wav_path(voice_id),
+        target=target,
+        language=None if metadata.language in {"", "Auto"} else metadata.language,
+        word_timestamps=False,
+        hotwords=None,
+        project=None,
+        export_srt=False,
+        agent_id=request.headers.get("x-agent-id"),
+        already_16k=False,
+        capture=False,
+    )
+    text = result.text.strip()
+    if not text:
+        raise AgentVoiceError(
+            ErrorCode.INVALID_REF_AUDIO,
+            "the reference produced no transcript",
+            "Re-record a clean 3-10 second clip and try again.",
+        )
+    updated = ctx.voices.set_ref_text(voice_id, text)
+    return updated.model_dump(mode="json")
+
+
 @router.delete("/v1/voices/{voice_id}")
 async def delete_voice(voice_id: str, request: Request):
     ctx = request.app.state.ctx
@@ -149,16 +247,26 @@ async def delete_voice(voice_id: str, request: Request):
 @router.post("/v1/voices/{voice_id}/samples", status_code=201)
 async def add_sample(voice_id: str, payload: VoiceSampleRequest, request: Request):
     ctx = request.app.state.ctx
-    ctx.voices.get(voice_id)
+    metadata = ctx.voices.get(voice_id)
     if payload.draft_id is not None:
+        draft = ctx.drafts.get(payload.draft_id)
         prepared, cleanup = prepare_from_draft(
             ctx, draft_id=payload.draft_id, trim=payload.trim
         )
         try:
+            ref_text = await _resolve_draft_transcript(
+                ctx,
+                draft=draft,
+                prepared=prepared,
+                ref_text=payload.ref_text,
+                x_vector_only=metadata.x_vector_only_mode,
+                language=metadata.language,
+                trim=payload.trim,
+            )
             metadata = ctx.voices.add_sample(
                 voice_id,
                 prepared_wav=prepared,
-                ref_text=payload.ref_text,
+                ref_text=ref_text,
                 make_primary=payload.make_primary,
             )
         finally:
