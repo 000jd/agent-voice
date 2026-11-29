@@ -22,14 +22,14 @@ test('one rail navigates every Studio screen', async ({ page }) => {
 	}
 });
 
-test('theme defaults dark and survives reload', async ({ page }) => {
+test('theme defaults to warm paper and remembers dark', async ({ page }) => {
 	await page.goto('/ui/speak');
 	const html = page.locator('html');
+	await expect(html).not.toHaveClass(/dark/);
+	await page.getByRole('button', { name: 'Switch to dark theme' }).click();
 	await expect(html).toHaveClass(/dark/);
-	await page.getByRole('button', { name: 'Switch to light theme' }).click();
-	await expect(html).not.toHaveClass(/dark/);
 	await page.reload();
-	await expect(html).not.toHaveClass(/dark/);
+	await expect(html).toHaveClass(/dark/);
 });
 
 test('command palette navigates with the keyboard', async ({ page }) => {

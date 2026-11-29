@@ -29,19 +29,20 @@ Read it before changing tokens, spacing or a screen.
 
 ## Studio design rules
 
-- **Dark is default.** Light mode is a full token set, not an afterthought. Do not
-  default from the OS colour scheme.
-- Follow the Graphite & Brass tokens in `src/app.css`: `--canvas`, `--panel`,
-  `--surface`, `--rule`, `--text`, `--signal`. Use tokens, not raw hexes.
-- Brass `--signal` is the one accent: primary action, focus, selection and the played
-  waveform. Success, danger and warning are state colours, not decoration.
+- **Light paper is default.** Dark is a complete night-press token set, not an
+  afterthought. Do not default from the OS colour scheme.
+- Follow the **Pressroom** tokens in `src/app.css`: warm paper `--canvas`, black
+  `--rule-strong`, `--highlight` yellow for search/selection, `--signal` orange for
+  actions, and the ink-black `--player` tokens. Use tokens, not raw hexes.
+- Orange `--signal` is the action accent; yellow `--highlight` is find/select. Active
+  yellow/orange surfaces use black `--on-highlight`/`--on-signal` text.
 - No gradients, glows, glass, emoji labels, fake KPIs, fake sparklines or invented
-  metadata. Voice avatars are flat deterministic monograms, not gradient blobs.
+  metadata. Voice avatars are deterministic flat cover tiles, not gradient blobs.
 - Every timestamp, duration, VRAM figure, seed and character counter is tabular
   (`font-variant-numeric: tabular-nums`; keep mono on metrics).
 - The shell is one 224/64px rail (Speak, Voices, Transcribe, Library, Models,
-  Settings) with a 56px top bar. No top tabs. The player is docked in the content
-  column. Dark is default; light is a full token swap.
+  Settings) with a 64px top bar and a yellow command bar. No top tabs. The player is
+  ink-dark and docked in the content column. Light is default; dark is a token swap.
 - The voice library is a grid of voice cards; presets are one card per speaker.
   Never render engine checkpoints as voices.
 - The UI validates `/v1/auth/check` and gates the shell behind a session key

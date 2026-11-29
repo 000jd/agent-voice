@@ -206,6 +206,6 @@
 		</button>
 	</div>
 	<p class="text-[11px] leading-4 text-ink-muted">
-		Drag the two brass handles or use the arrow keys (Shift for 0.5 s steps). The numbers work too.
+		Drag the two orange handles or use the arrow keys (Shift for 0.5 s steps). The numbers work too.
 	</p>
 </div>

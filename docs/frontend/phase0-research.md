@@ -301,7 +301,7 @@ Install-time scripts and telemetry:
 | Icons | `@lucide/svelte@0.561.0` | shadcn target; avoids the same-day 1.82.0. |
 | Dark mode | Hand-rolled theme + inline pre-paint script | Avoids stale mode-watcher; no FOUC. |
 | Unit tests | Vitest 5 + happy-dom + Testing Library | Browser-free gate; 15 tests passed. |
-| E2E | Playwright 1.65.0 + Chromium shell | Daemon-served `/ui` suite: navigation, playback, upload→trim→clone→save, transcription, both-theme Axe and 99 screenshots; CI uses `--with-deps`. |
+| E2E | Playwright 1.65.0 + Chromium shell | Daemon-served `/ui` suite: navigation, playback, upload→trim→clone→save, transcription, both-theme Axe and 101 screenshots; CI uses `--with-deps`. |
 | API types | openapi-typescript 7.13 + openapi-fetch 0.17 path-based | Generated schema; method form infers `never` under TS 6. |
 | Dev auth | Session key + optional Vite proxy | Guard unchanged; key stays in memory/sessionStorage, never public. |
 | Dist | Committed package data + manifest/CSP hashes | Release rebuilds in CI; no Node at install. |

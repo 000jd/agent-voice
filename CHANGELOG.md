@@ -42,8 +42,9 @@ packaged UI without making Python users install Node."
   with the documented `/ui` redirect/fallback rules and a strict CSP. `AGENT_VOICE_UI`
   and `serve --no-ui` disable it without importing UI code. The wheel contains the
   assets and no frontend source; no Node is needed at install or runtime.
-- **Studio UI (Graphite & Brass).** The packaged SPA is now the final six-screen
-  Studio: one rail, session-key gate, voice grid with one card per preset speaker,
+- **Studio UI (Pressroom).** The packaged SPA is now the final six-screen
+  Studio: warm paper, a yellow command bar, signal-orange actions, black keylines and
+  an ink-dark transport, plus one rail, session-key gate, voice grid with one card per preset speaker,
   browser upload/record → trim → transcript → consent cloning, a three-pane Speak
   workspace with authenticated SSE and durable takes, Transcribe with server-side
   subtitle export, unified Library, Models, and grouped Settings/diagnostics. The
@@ -58,7 +59,7 @@ packaged UI without making Python users install Node."
   reference transcript before the requested line.
 - **Studio verification.** Daemon-served Playwright covers the live speak/clone/
   transcribe/library flow, both themes and four viewports, Axe with zero serious or
-  critical findings, and 99 committed screenshots under `docs/frontend/screenshots/`.
+  critical findings, and 101 committed screenshots under `docs/frontend/screenshots/`.
   `scripts/seed_demo.py` populates an isolated mock daemon through the public REST
   API; `scripts/build_web.py` now writes CSP hashes and strips stale hashed assets.
 - **Research and contracts.** `docs/frontend/phase0-studio-research.md`, expanded
@@ -79,7 +80,7 @@ packaged UI without making Python users install Node."
 
 - The initial pre-release Studio preview (cobalt, grouped rail plus top tabs, table
   library, session-only history, inbox-path cloning) was replaced before release by
-  the Graphite & Brass Studio documented above. The preview was never released; no
+  the Pressroom Studio documented above. The preview was never released; no
   migration or compatibility shim is retained.
 
 ## [0.6.0] — 2026-11-27 — `fd3ec50`

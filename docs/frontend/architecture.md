@@ -2,7 +2,8 @@
 
 Status: **v0.7 Studio shipped**. `frontend/` builds the static SPA and the daemon
 serves the packaged copy at `/ui`; `AGENT_VOICE_UI` and `serve --no-ui` disable it.
-The final UI is the original Graphite & Brass system: one rail, six screens, a
+The final UI is the original Pressroom system: warm paper, yellow search, orange
+actions, black keylines and an ink-dark transport, with one rail, six screens, a
 session-key gate, durable history/captures, authenticated SSE and browser-only draft
 cloning. The design tokens live in `docs/frontend/design-system.md`.
 
@@ -123,7 +124,7 @@ proxy get the rewrite, and a foreign direct request is still 403.
 ## Studio screens
 
 - **Shell:** one 224/64px rail (Speak, Voices, Transcribe, Library, Models, Settings),
-  a 56px top bar with title, command palette (Ctrl/Cmd+K), connection + GPU chip,
+  a 64px top bar with title, command palette (Ctrl/Cmd+K), connection + GPU chip,
   theme and help, and one docked player. Mobile uses a two-row bottom rail.
 - **Speak:** three independent panes — searchable voice/preset picker, markup script
   editor with takes, and a voice-derived inspector. Jobs stream over authenticated

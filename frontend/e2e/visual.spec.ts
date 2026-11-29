@@ -93,6 +93,17 @@ test('captures empty and populated screens at every viewport', async ({ page, re
 
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await setTheme(page, 'dark');
+	await page.goto('/ui/speak');
+	const take = page.getByRole('button', { name: /^Play take/ }).first();
+	await expect(take).toBeVisible({ timeout: 5_000 });
+	await take.click();
+	await expect(page.getByTestId('player-bar')).toBeVisible();
+	await page.screenshot({ path: `${out}/player-dark.png`, animations: 'disabled' });
+	await page.getByRole('button', { name: 'Switch to light theme' }).click();
+	await page.waitForTimeout(160);
+	await page.screenshot({ path: `${out}/player-light.png`, animations: 'disabled' });
+
+	await setTheme(page, 'dark');
 	await page.goto('/ui/voices');
 	await page.getByRole('button', { name: 'Clone voice', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'Clone a voice' });

@@ -4,51 +4,65 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Graphite & Brass — one warm graphite surface ladder, one brass accent.
- * Every value here is the whole palette: components use tokens, never raw hexes.
+ * Pressroom — warm paper, black rules, yellow search, signal-orange actions.
+ * The transport is ink-dark in both themes; everything else is a paper stack.
  */
 :root {
-	--canvas: #f4efe6;
-	--panel: #fbf7f0;
-	--surface: #ffffff;
-	--surface-hover: #f1eae0;
-	--rule: #ded3c4;
-	--rule-strong: #c2b5a3;
-	--text: #1b1915;
-	--text-secondary: #63594d;
-	--text-muted: #6f6458;
-	--signal: #8a5a00;
-	--signal-strong: #6e4700;
-	--on-signal: #fff8ea;
-	--signal-soft: rgba(138, 90, 0, 0.1);
+	--canvas: #f3ecdd;
+	--panel: #faf4e7;
+	--surface: #fffaf0;
+	--surface-hover: #f1e6d2;
+	--rule: #d8ccb7;
+	--rule-strong: #1d1a15;
+	--text: #1a1814;
+	--text-secondary: #594f42;
+	--text-muted: #6b6051;
+	--signal: #ef6538;
+	--signal-strong: #d44d20;
+	--on-signal: #1a120c;
+	--signal-soft: rgba(239, 101, 56, 0.12);
+	--highlight: #f4d54b;
+	--highlight-soft: #f8e9a6;
+	--on-highlight: #1a1814;
 	--success: #2f6b46;
 	--danger: #b3261e;
 	--warning: #8a5a00;
-	--wave-idle: #c2b5a3;
-	--scrim: rgba(27, 25, 21, 0.42);
+	--wave-idle: #c7b99e;
+	--scrim: rgba(26, 24, 20, 0.46);
+	--player: #181510;
+	--player-ink: #f7eedb;
+	--player-muted: #b9ab93;
+	--player-rule: #453c2d;
 
 	color-scheme: light;
 }
 
 .dark {
-	--canvas: #11100e;
-	--panel: #171612;
-	--surface: #1d1b16;
-	--surface-hover: #26231c;
-	--rule: #332f27;
-	--rule-strong: #4a4439;
-	--text: #f3eee4;
-	--text-secondary: #b8aea0;
-	--text-muted: #a99e8e;
-	--signal: #d8a657;
-	--signal-strong: #b9822e;
-	--on-signal: #1a140a;
-	--signal-soft: rgba(216, 166, 87, 0.14);
+	--canvas: #171410;
+	--panel: #1e1a13;
+	--surface: #252016;
+	--surface-hover: #2e281c;
+	--rule: #3d3528;
+	--rule-strong: #77684d;
+	--text: #f5eddc;
+	--text-secondary: #c5b79f;
+	--text-muted: #a3957f;
+	--signal: #ff7a4d;
+	--signal-strong: #ef6334;
+	--on-signal: #1a120c;
+	--signal-soft: rgba(255, 122, 77, 0.16);
+	--highlight: #e8c94a;
+	--highlight-soft: #4a3f20;
+	--on-highlight: #1a1814;
 	--success: #8cb89a;
-	--danger: #e07a6a;
+	--danger: #e58b77;
 	--warning: #e0a94a;
-	--wave-idle: #4a4439;
-	--scrim: rgba(9, 8, 7, 0.68);
+	--wave-idle: #574a35;
+	--scrim: rgba(9, 8, 7, 0.7);
+	--player: #0f0d0a;
+	--player-ink: #f5eddc;
+	--player-muted: #aa9d87;
+	--player-rule: #4e4330;
 
 	color-scheme: dark;
 }
@@ -72,14 +86,21 @@
 	--color-signal-strong: var(--signal-strong);
 	--color-on-signal: var(--on-signal);
 	--color-signal-soft: var(--signal-soft);
+	--color-highlight: var(--highlight);
+	--color-highlight-soft: var(--highlight-soft);
+	--color-on-highlight: var(--on-highlight);
+	--color-player: var(--player);
+	--color-player-ink: var(--player-ink);
+	--color-player-muted: var(--player-muted);
+	--color-player-rule: var(--player-rule);
 	--color-success: var(--success);
 	--color-danger: var(--danger);
 	--color-warning: var(--warning);
 	--color-wave-idle: var(--wave-idle);
 	--color-scrim: var(--scrim);
 
-	--radius-control: 6px;
-	--radius-panel: 10px;
+	--radius-control: 2px;
+	--radius-panel: 2px;
 }
 
 @layer base {
@@ -176,12 +197,12 @@
 		gap: 6px;
 		height: 32px;
 		padding: 0 12px;
-		border: 1px solid var(--rule);
-		border-radius: 6px;
+		border: 1px solid var(--rule-strong);
+		border-radius: 2px;
 		background: var(--surface);
 		color: var(--text);
 		font-size: 13px;
-		font-weight: 500;
+		font-weight: 550;
 		line-height: 1;
 		white-space: nowrap;
 		cursor: pointer;
@@ -192,7 +213,7 @@
 	}
 
 	.btn:hover:not(:disabled) {
-		background: var(--surface-hover);
+		background: var(--highlight-soft);
 		border-color: var(--rule-strong);
 	}
 
@@ -203,13 +224,60 @@
 
 	.btn-primary {
 		background: var(--signal);
-		border-color: var(--signal);
+		border-color: var(--rule-strong);
 		color: var(--on-signal);
 	}
 
 	.btn-primary:hover:not(:disabled) {
 		background: var(--signal-strong);
-		border-color: var(--signal-strong);
+		border-color: var(--rule-strong);
+	}
+
+	.search-bar {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 38px;
+		padding: 0 10px;
+		border: 1px solid var(--rule-strong);
+		border-radius: 2px;
+		background: var(--highlight);
+		color: var(--on-highlight);
+		box-shadow: 2px 2px 0 var(--rule-strong);
+		transition:
+			background-color 120ms ease,
+			transform 120ms ease;
+	}
+
+	.search-bar:hover {
+		background: color-mix(in oklab, var(--highlight) 82%, white);
+	}
+
+	.search-bar:active {
+		transform: translate(1px, 1px);
+		box-shadow: 1px 1px 0 var(--rule-strong);
+	}
+
+	.player-surface {
+		--wave-idle: var(--player-rule);
+		border-color: var(--player-rule);
+		background: var(--player);
+		color: var(--player-ink);
+	}
+
+	.player-surface .select {
+		border-color: var(--player-rule);
+		background-color: color-mix(in oklab, var(--player) 85%, white);
+		color: var(--player-ink);
+	}
+
+	.player-surface .btn-ghost {
+		color: var(--player-muted);
+	}
+
+	.player-surface .btn-ghost:hover:not(:disabled) {
+		background: color-mix(in oklab, var(--player-ink) 10%, transparent);
+		color: var(--player-ink);
 	}
 
 	.btn-ghost {
@@ -277,8 +345,8 @@
 	.select,
 	.textarea {
 		width: 100%;
-		border: 1px solid var(--rule);
-		border-radius: 6px;
+		border: 1px solid var(--rule-strong);
+		border-radius: 2px;
 		background: var(--surface);
 		color: var(--text);
 		font-size: 13px;
@@ -340,16 +408,17 @@
 		width: 16px;
 		height: 16px;
 		border: 1px solid var(--rule-strong);
-		border-radius: 4px;
+		border-radius: 1px;
 		background: var(--surface);
 		accent-color: var(--signal);
 	}
 
 	/* Surfaces ------------------------------------------------------------ */
 	.card {
-		border: 1px solid var(--rule);
-		border-radius: 10px;
+		border: 1px solid var(--rule-strong);
+		border-radius: 2px;
 		background: var(--surface);
+		box-shadow: 2px 2px 0 color-mix(in oklab, var(--rule-strong) 18%, transparent);
 	}
 
 	.panel-surface {
@@ -362,9 +431,9 @@
 		gap: 4px;
 		height: 20px;
 		padding: 0 6px;
-		border: 1px solid var(--rule);
-		border-radius: 6px;
-		background: var(--surface);
+		border: 1px solid var(--rule-strong);
+		border-radius: 2px;
+		background: var(--panel);
 		color: var(--text-secondary);
 		font-size: 11px;
 		line-height: 1;
@@ -396,9 +465,9 @@
 		min-width: 18px;
 		height: 18px;
 		padding: 0 4px;
-		border: 1px solid var(--rule);
-		border-bottom-color: var(--rule-strong);
-		border-radius: 4px;
+		border: 1px solid var(--rule-strong);
+		border-bottom-width: 2px;
+		border-radius: 1px;
 		background: var(--panel);
 		color: var(--text-secondary);
 		font-family: var(--font-mono);
@@ -416,13 +485,14 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		border: 1px solid var(--rule);
-		border-radius: 6px;
-		background: var(--panel);
-		color: var(--text-secondary);
+		border: 1px solid var(--rule-strong);
+		border-radius: 1px;
+		background: var(--highlight);
+		color: var(--on-highlight);
 		font-family: var(--font-mono);
-		font-weight: 500;
+		font-weight: 600;
 		letter-spacing: 0.02em;
+		box-shadow: 2px 2px 0 color-mix(in oklab, var(--rule-strong) 30%, transparent);
 	}
 
 	.rule-x {
@@ -437,7 +507,7 @@
 	.skeleton {
 		position: relative;
 		overflow: hidden;
-		border-radius: 6px;
+		border-radius: 1px;
 		background: var(--surface-hover);
 	}
 
@@ -470,9 +540,10 @@
 
 	.progress-track {
 		position: relative;
-		height: 3px;
+		height: 4px;
 		overflow: hidden;
-		border-radius: 2px;
+		border: 1px solid var(--rule-strong);
+		border-radius: 0;
 		background: var(--surface-hover);
 	}
 

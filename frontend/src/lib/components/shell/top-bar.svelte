@@ -27,26 +27,28 @@
 </script>
 
 <header
-	class="flex h-14 shrink-0 items-center gap-2 border-b border-rule bg-panel px-3 md:px-4"
+	class="flex h-16 shrink-0 items-center gap-3 border-b border-rule-strong bg-panel px-3 md:px-4"
 	data-testid="top-bar"
 >
-	<h1 class="min-w-0 truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h1>
+	<h1 class="min-w-0 truncate text-[18px] font-semibold tracking-[-0.02em] text-ink">{title}</h1>
 
 	<div class="ml-auto flex items-center gap-1.5 md:gap-2">
 		<button
 			type="button"
-			class="btn btn-quiet h-8 gap-2 px-2 text-ink-secondary md:px-2.5"
+			class="search-bar w-[clamp(180px,30vw,420px)] justify-start gap-2 px-2 text-left"
 			aria-label={`Search and commands (${shortcut})`}
 			aria-keyshortcuts="Meta+K Control+K"
 			onclick={() => palette.show()}
 		>
-			<Search class="size-3.5" aria-hidden="true" />
-			<span class="hidden text-[12px] md:inline">Search</span>
-			<kbd class="kbd hidden md:inline-flex">{shortcut}</kbd>
+			<Search class="size-4 shrink-0" aria-hidden="true" />
+			<span class="hidden truncate text-[12px] font-medium sm:inline"
+				>Search voices, takes, commands</span
+			>
+			<kbd class="kbd ml-auto hidden md:inline-flex">{shortcut}</kbd>
 		</button>
 
 		<span
-			class="hidden h-8 items-center gap-1.5 rounded-control border border-rule bg-surface px-2 text-[11px] text-ink-secondary sm:flex"
+			class="hidden h-8 items-center gap-1.5 rounded-control border border-rule-strong bg-surface px-2 text-[11px] text-ink-secondary sm:flex"
 			role="status"
 			title={studio.connection === 'offline' ? 'The daemon is not reachable.' : 'Daemon link'}
 		>
@@ -65,7 +67,7 @@
 
 		<a
 			href={resolve('models')}
-			class="hidden h-8 items-center gap-1.5 rounded-control border border-rule bg-surface px-2 text-[11px] text-ink-secondary hover:border-rule-strong hover:text-ink lg:flex"
+			class="hidden h-8 items-center gap-1.5 rounded-control border border-rule-strong bg-surface px-2 text-[11px] text-ink-secondary hover:bg-highlight-soft hover:text-ink lg:flex"
 			title={`Queue ${studio.gpu?.queueDepth ?? 0} · in flight ${studio.gpu?.inFlight ?? 0}`}
 		>
 			<Cpu class="size-3.5" aria-hidden="true" />

@@ -19,7 +19,7 @@
 <div
 	role="group"
 	aria-label={label}
-	class="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-control border border-rule bg-panel p-0.5"
+	class="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-control border border-rule-strong bg-panel p-0.5"
 >
 	{#each items as item (item.id)}
 		<button
@@ -27,14 +27,17 @@
 			aria-pressed={value === item.id}
 			class={`h-7 shrink-0 rounded-[4px] px-2.5 text-[12px] whitespace-nowrap transition-colors ${
 				value === item.id
-					? 'bg-surface font-medium text-ink shadow-none ring-1 ring-rule'
-					: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
+					? 'border border-rule-strong bg-signal font-semibold text-on-signal'
+					: 'border border-transparent text-ink-secondary hover:bg-highlight-soft hover:text-ink'
 			}`}
 			onclick={() => onchange(item.id)}
 		>
 			{item.label}
 			{#if item.count !== undefined}
-				<span class="metric ml-1 text-[10px] text-ink-muted">{item.count}</span>
+				<span
+					class={`metric ml-1 text-[10px] ${value === item.id ? 'text-on-signal' : 'text-ink-muted'}`}
+					>{item.count}</span
+				>
 			{/if}
 		</button>
 	{/each}

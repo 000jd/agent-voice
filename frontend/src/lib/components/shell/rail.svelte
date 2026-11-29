@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { NAV_ITEMS } from '#lib/nav.js';
@@ -23,7 +24,7 @@
 
 <nav
 	aria-label="Studio sections"
-	class="shrink-0 border-rule bg-panel max-md:order-last max-md:border-t md:h-dvh md:border-r"
+	class="shrink-0 border-rule-strong bg-panel max-md:order-last max-md:border-t md:h-dvh md:border-r"
 >
 	<!-- Desktop rail: 224px expanded, 64px collapsed. -->
 	<div
@@ -32,12 +33,17 @@
 	>
 		<a
 			href={hrefFor('speak')}
-			class="flex h-14 shrink-0 items-center gap-2.5 border-b border-rule px-4 focus-visible:outline-offset-[-2px]"
+			class="flex h-16 shrink-0 items-center gap-2.5 border-b border-rule-strong px-3 focus-visible:outline-offset-[-2px]"
 			aria-label="agent-voice Studio"
 		>
-			<span class="h-4 w-1 shrink-0 rounded-[1px] bg-signal" aria-hidden="true"></span>
+			<span
+				class="flex size-8 shrink-0 items-center justify-center border border-rule-strong bg-signal text-on-signal shadow-[2px_2px_0_var(--rule-strong)]"
+				aria-hidden="true"
+			>
+				<AudioLines class="size-4" />
+			</span>
 			{#if !collapsed}
-				<span class="truncate text-[13px] font-semibold tracking-[-0.01em] text-ink">
+				<span class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">
 					agent-voice
 				</span>
 				<span class="metric ml-auto text-[10px] text-ink-muted">studio</span>
@@ -51,10 +57,10 @@
 						href={item.href}
 						aria-current={item.active ? 'page' : undefined}
 						title={collapsed ? item.label : undefined}
-						class={`flex h-9 items-center gap-2.5 rounded-control px-2.5 text-[13px] transition-colors ${
+						class={`flex h-9 items-center gap-2.5 rounded-control border px-2.5 text-[13px] transition-colors ${
 							item.active
-								? 'bg-surface font-medium text-ink ring-1 ring-rule'
-								: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
+								? 'border-rule-strong bg-highlight font-semibold text-on-highlight shadow-[2px_2px_0_var(--rule-strong)]'
+								: 'border-transparent text-ink-secondary hover:border-rule hover:bg-surface-hover hover:text-ink'
 						} ${collapsed ? 'justify-center px-0' : ''}`}
 					>
 						<item.icon class="size-4 shrink-0" aria-hidden="true" />
@@ -89,7 +95,7 @@
 					href={item.href}
 					aria-current={item.active ? 'page' : undefined}
 					class={`flex h-full min-h-11 flex-col items-center justify-center gap-1 text-[12px] ${
-						item.active ? 'bg-surface text-ink' : 'text-ink-secondary'
+						item.active ? 'bg-highlight font-semibold text-on-highlight' : 'text-ink-secondary'
 					}`}
 				>
 					<item.icon class="size-4" aria-hidden="true" />

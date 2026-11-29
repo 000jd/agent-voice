@@ -16,12 +16,12 @@
 {#if player.clip}
 	<section
 		data-testid="player-bar"
-		class="flex h-24 shrink-0 items-center gap-3 border-t border-rule bg-panel px-3 md:px-4"
+		class="player-surface flex h-24 shrink-0 items-center gap-3 border-t px-3 md:px-4"
 		aria-label="Player"
 	>
 		<button
 			type="button"
-			class="flex size-10 shrink-0 items-center justify-center rounded-control bg-signal text-on-signal transition-colors hover:bg-signal-strong disabled:opacity-60"
+			class="flex size-10 shrink-0 items-center justify-center rounded-control border border-player-rule bg-signal text-on-signal transition-colors hover:bg-signal-strong disabled:opacity-60"
 			aria-label={player.playing ? 'Pause audio' : 'Play audio'}
 			onclick={() => player.toggle()}
 		>
@@ -35,21 +35,21 @@
 		</button>
 
 		<div class="w-[132px] min-w-0 shrink-0 md:w-[188px]">
-			<p data-testid="player-title" class="truncate text-[12px] font-medium text-ink">
+			<p data-testid="player-title" class="truncate text-[12px] font-medium text-player-ink">
 				{player.clip.title}
 			</p>
-			<p class="truncate text-[11px] text-ink-muted">{player.clip.subtitle}</p>
-			<p class="metric hidden text-[10px] text-ink-muted md:block">
+			<p class="truncate text-[11px] text-player-muted">{player.clip.subtitle}</p>
+			<p class="metric hidden text-[10px] text-player-muted md:block">
 				{player.clip.cached ? 'cache hit' : 'rendered'} · {player.clip.format}
 			</p>
 		</div>
 
 		<div class="min-w-0 flex-1">
 			<div class="mb-0.5 flex items-center justify-between">
-				<span data-testid="player-time" class="metric text-[11px] text-ink-secondary">
+				<span data-testid="player-time" class="metric text-[11px] text-player-muted">
 					{formatClock(player.currentTime)} / {formatClock(player.duration)}
 				</span>
-				<span class="metric text-[10px] text-ink-muted">
+				<span class="metric text-[10px] text-player-muted">
 					{player.clip.engineId} · {player.clip.modelAlias}
 				</span>
 			</div>
@@ -77,7 +77,7 @@
 				{/each}
 			</select>
 			<div class="hidden items-center gap-1 xl:flex">
-				<Volume2 class="size-3.5 text-ink-muted" aria-hidden="true" />
+				<Volume2 class="size-3.5 text-player-muted" aria-hidden="true" />
 				<input
 					class="h-1 w-16 cursor-pointer"
 					type="range"

@@ -4,7 +4,8 @@ A local studio for the `agent-voice` daemon. It is a **static SPA** served at `/
 with no server-side rendering and no backend logic. The v0.7 daemon ships the built
 assets under `src/agent_voice/web/`; Node and Bun remain development-only.
 
-The v0.7 Studio is the final **Graphite & Brass** design: one navigation rail, a
+The v0.7 Studio is the final **Pressroom** design: warm paper, a yellow command bar,
+signal-orange actions, black keylines, an ink-dark transport, one navigation rail, a
 session-key gate, durable history, SSE progress and the browser draft/trim clone
 flow. There is no server-path field anywhere in the UI. See
 `docs/frontend/architecture.md` and the design-system document before changing UI.

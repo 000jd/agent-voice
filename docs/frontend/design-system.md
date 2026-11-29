@@ -1,75 +1,83 @@
-# agent-voice Studio — Graphite & Brass
+# agent-voice Studio — Pressroom
 
-Status: **implemented original visual system** for the v0.7 Studio. No Dribbble,
-Mucer, VoiceStudio or Voicebox layout, palette, copy or asset is used.
+Status: **implemented visual system** for the Studio. The supplied reading-app
+references informed the palette and material language only; no layout, artwork,
+icons or copy from them is reused.
 
 ## Identity
 
-Warm graphite surfaces, bone-paper light mode, one brass accent, precise hairlines
-and dense studio typography. The interface should feel like a working desk, not a
-marketing page: quiet surfaces, clear labels, real data, one obvious action.
+A warm paper pressroom: cream stock, black keylines, one yellow highlight for
+finding things, one signal orange for committing an action, and an ink-black
+transport. It should feel like a working print/audio desk, not a landing page.
 
 ## Tokens
 
-| Token | Dark | Light | Use |
+| Token | Light | Dark | Use |
 |---|---|---|---|
-| `--canvas` | `#11100E` | `#F4EFE6` | page |
-| `--panel` | `#171612` | `#FBF7F0` | rail, top bar, inspector |
-| `--surface` | `#1D1B16` | `#FFFFFF` | cards, inputs, rows |
-| `--surface-hover` | `#26231C` | `#F1EAE0` | hover/selected |
-| `--rule` | `#332F27` | `#DED3C4` | 1px hairline |
-| `--rule-strong` | `#4A4439` | `#C2B5A3` | stronger divider |
-| `--text` | `#F3EEE4` | `#1B1915` | body/headings |
-| `--text-secondary` | `#B8AEA0` | `#63594D` | descriptions |
-| `--text-muted` | `#8C8173` | `#6F6458` | labels |
-| `--signal` | `#D8A657` | `#8A5A00` | the one accent |
-| `--signal-strong` | `#B9822E` | `#6E4700` | hover/pressed |
-| `--on-signal` | `#1A140A` | `#FFF8EA` | text on brass |
-| `--signal-soft` | `rgba(216,166,87,.14)` | `rgba(138,90,0,.10)` | selection |
-| `--success` | `#8CB89A` | `#2F6B46` | ok |
-| `--danger` | `#E07A6A` | `#B3261E` | error/stop |
-| `--warning` | `#E0A94A` | `#8A5A00` | warnings |
-| `--wave-idle` | `#4A4439` | `#C2B5A3` | unplayed waveform |
+| `--canvas` | `#F3ECDD` | `#171410` | page |
+| `--panel` | `#FAF4E7` | `#1E1A13` | rail, top bar, inspector |
+| `--surface` | `#FFFAF0` | `#252016` | cards, inputs, rows |
+| `--surface-hover` | `#F1E6D2` | `#2E281C` | hover/selected |
+| `--rule` | `#D8CCB7` | `#3D3528` | quiet internal rule |
+| `--rule-strong` | `#1D1A15` | `#77684D` | frames and control outlines |
+| `--text` | `#1A1814` | `#F5EDDC` | body/headings |
+| `--text-secondary` | `#594F42` | `#C5B79F` | descriptions |
+| `--text-muted` | `#6B6051` | `#A3957F` | labels |
+| `--signal` | `#EF6538` | `#FF7A4D` | primary action |
+| `--signal-strong` | `#D44D20` | `#EF6334` | primary hover |
+| `--on-signal` | `#1A120C` | `#1A120C` | text on orange |
+| `--highlight` | `#F4D54B` | `#E8C94A` | search, active nav, covers |
+| `--highlight-soft` | `#F8E9A6` | `#4A3F20` | selection/hover |
+| `--on-highlight` | `#1A1814` | `#1A1814` | text on yellow |
+| `--player` | `#181510` | `#0F0D0A` | transport |
+| `--player-ink` | `#F7EEDB` | `#F5EDDC` | transport text |
+| `--player-muted` | `#B9AB93` | `#AA9D87` | transport metadata |
+| `--success` | `#2F6B46` | `#8CB89A` | ok |
+| `--danger` | `#B3261E` | `#E58B77` | error/stop |
+| `--warning` | `#8A5A00` | `#E0A94A` | warnings |
 
-Dark is the default. Light is a complete token swap with the same geometry.
+Light is the default. Dark is a full night-press token swap with the same geometry;
+the player stays ink-dark in both.
 
 ## Type
 
 - Inter Variable, self-hosted through `@fontsource-variable/inter`.
-- System monospace for metrics and code-like values.
-- Minimum readable text 12px; body 14/20; page title 20/26; section 14/20.
-- Weights 400/500/600. No display weights.
-- `font-variant-numeric: tabular-nums` globally; every duration, timestamp, seed,
-  byte, VRAM figure and counter uses the mono stack.
+- System monospace for metrics, timestamps, durations, seeds and counts.
+- Minimum readable text 12px; body 14/20; page title 18–20; section 14/20.
+- Weights 400/550/600. Numbers use `font-variant-numeric: tabular-nums`.
+- Labels are sentence case; no decorative all-caps eyebrows.
 
 ## Geometry
 
-- 4/8px spacing grid; 6px controls; 10px panels; 1px rules.
-- 224px expanded / 64px collapsed rail; 56px top bar; player inside the content
-  column.
-- No radii above 10px except a pill status; no shadows, glass, gradients or glows.
-- Brass is reserved for primary action, focus, selection and playhead. State colours
-  are semantic, never decoration.
+- 4/8px spacing grid; 2px control/panel radius; 1px black keylines.
+- 224px expanded / 64px collapsed rail; 64px top bar; dark transport inside the
+  content column.
+- Cards and active navigation use a 2px hard offset shadow, never a soft blur.
+- Yellow is the find/select signal; orange is action. They are not decorative
+  gradients. No glass, glow, neon or stock imagery.
 
 ## Components
 
-- Primary button: brass surface, `--on-signal` text, brass-strong hover.
-- Secondary: surface + rule; ghost: transparent with a quiet hover.
-- Inputs/selects/textareas: surface, 1px rule, focus-visible brass ring.
-- Chips: 24–28px, 999px only for state/source; no oversized pills.
-- Cards: surface + 1px rule, 16px padding; voice cards are a grid of objects, not a
-  table; presets are one card per speaker.
-- Voice avatar: flat deterministic monogram tile, never a gradient blob or stock face.
-- Waveform: real decoded/server peaks only; played brass, unplayed `--wave-idle`.
-- Player: real waveform, seek, rate, volume, download, close; keyboard operable.
+- Primary button: orange, black keyline, black label, orange-strong hover.
+- Secondary: paper surface + black keyline; ghost: transparent with a yellow-tint
+  hover. Pressing a shadowed control moves it one pixel into its shadow.
+- Search: the command button is a yellow, black-framed bar with a hard offset shadow.
+- Inputs/selects/textareas: paper surface, black keyline, 2px radius; focus uses the
+  orange ring.
+- Segmented filters: black-framed paper tray; active segment orange with black text.
+- Cards: paper, black keyline, hard offset shadow; voice cards are a grid of objects,
+  presets one card per speaker.
+- Monograms: deterministic yellow/orange/sage/peach cover tiles with black initials,
+  never gradient blobs or stock faces.
+- Player: ink-black surface, orange transport control, cream title, muted mono
+  metadata and a real waveform.
 - Empty states: one sentence, one action, no illustration; they teach the next step.
-- Dialogs/sheets: focus trap, Esc, restore focus, sticky footer, full-height on mobile.
+- Dialogs: focus trap, Esc, restore focus, sticky footer, full-height on mobile.
 
 ## Interaction
 
 - Hover, focus-visible, active, disabled and loading on every control.
-- Minimum 24px hit target; 44px on touch. Keyboard alternatives for drag, and
-  numeric fields beside trim handles.
+- Minimum 24px hit target; 44px on touch. Trim handles keep numeric alternatives.
 - Toasts are `role="status"`; errors stay inline next to the failing control.
 - `prefers-reduced-motion` removes non-essential motion.
 - No dead space: screens fill the viewport; panes scroll independently.
@@ -78,10 +86,12 @@ Dark is the default. Light is a complete token swap with the same geometry.
 ## Anti-slop checklist
 
 No purple/pink/cyan gradients, neon shadows, blurred glass, pulsing orbs, emoji
-labels, fake KPIs, fake sparklines, invented language/gender/usage/duration or
-fabricated waveform bars. No external images, stock avatars or CDN requests.
+labels, fake KPIs, fake sparklines, invented metadata or fabricated waveform bars.
+No external images, stock avatars, book covers or CDN requests.
 
 ## Accessibility
 
 WCAG AA: 4.5:1 text, 3:1 UI/focus, visible 2px focus ring, 24px targets, reflow at
-320px. Axe must report zero serious/critical violations on every screen/state.
+320px. Axe must report zero serious/critical violations on every screen/state. The
+active yellow/orange states use `--on-highlight` / `--on-signal` black text by
+design, not low-contrast ink.
