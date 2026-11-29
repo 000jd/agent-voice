@@ -59,7 +59,9 @@ packaged UI without making Python users install Node."
   reference transcript before the requested line.
 - **Clone-modal hardening.** The microphone recorder now mounts only after the
   user chooses Record, cards are flat so opening the modal does not force dozens
-  of shadow layers, and files over 128 MiB are rejected in the browser before upload.
+  of shadow layers, files over 128 MiB are rejected before upload, and the clone
+  language picker is an in-page button grid rather than a native `<select>` (the
+  path that froze Brave).
 - **Studio verification.** Daemon-served Playwright covers the live speak/clone/
   transcribe/library flow, both themes and four viewports, Axe with zero serious or
   critical findings, and 101 committed screenshots under `docs/frontend/screenshots/`.

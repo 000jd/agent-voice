@@ -428,12 +428,23 @@
 
 				<div class="grid gap-3 sm:grid-cols-2">
 					<div class="space-y-1">
-						<label class="field-label" for="clone-language">Language</label>
-						<select id="clone-language" class="select" bind:value={clone.language}>
+						<p class="field-label" id="clone-language-label">Language</p>
+						<div class="grid grid-cols-3 gap-1" role="group" aria-labelledby="clone-language-label">
 							{#each clone.languages as language (language)}
-								<option value={language}>{language}</option>
+								<button
+									type="button"
+									class={`h-7 rounded-[2px] border px-1 text-[11px] transition-colors ${
+										clone.language === language
+											? 'border-rule-strong bg-signal font-medium text-on-signal'
+											: 'border-rule bg-surface text-ink-secondary hover:border-rule-strong hover:bg-highlight-soft hover:text-ink'
+									}`}
+									aria-pressed={clone.language === language}
+									onclick={() => (clone.language = language)}
+								>
+									{language}
+								</button>
 							{/each}
-						</select>
+						</div>
 					</div>
 					{#if clone.mode === 'add-sample'}
 						<label class="flex items-start gap-2 self-end pb-1 text-[12px] text-ink-secondary">
