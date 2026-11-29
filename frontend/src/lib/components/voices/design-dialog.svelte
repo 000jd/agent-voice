@@ -25,10 +25,23 @@
 	let error = $state<ApiErrorPayload | null>(null);
 	let result = $state<DesignResult | null>(null);
 
-	const designEngine = $derived(
-		studio.ttsEngines.find(
+	const designEngines = $derived(
+		studio.ttsEngines.filter(
 			(engine) => engine.installed && engine.models.some((model) => model.mode === 'voice_design')
-		) ?? null
+		)
+	);
+	const designEngine = $derived(
+		designEngines.find(
+			(engine) =>
+				engine.backend !== 'mock' &&
+				engine.models.some((model) => model.mode === 'voice_design' && model.downloaded)
+		) ??
+			designEngines.find((engine) => engine.backend !== 'mock') ??
+			designEngines.find((engine) =>
+				engine.models.some((model) => model.mode === 'voice_design' && model.downloaded)
+			) ??
+			designEngines[0] ??
+			null
 	);
 	const designModel = $derived(
 		designEngine?.models.find((model) => model.mode === 'voice_design' && model.downloaded) ??
@@ -43,8 +56,10 @@
 			name.trim().length <= 64 &&
 			instruct.trim().length > 0 &&
 			designModel !== null &&
+			designModel.downloaded &&
 			!busy
 	);
+	let savingTake = $state<number | null>(null);
 
 	function reset(): void {
 		name = '';
@@ -55,6 +70,7 @@
 		busy = false;
 		error = null;
 		result = null;
+		savingTake = null;
 	}
 
 	async function submit(): Promise<void> {
@@ -81,6 +97,33 @@
 			error = describeApiError(caught);
 		} finally {
 			busy = false;
+		}
+	}
+
+	async function saveTake(take: number, seed: number | null): Promise<void> {
+		if (!designEngine || !designModel || !result) return;
+		savingTake = take;
+		error = null;
+		try {
+			result = await designVoice({
+				name: result.name,
+				instruct: result.designInstruct,
+				sampleText: sampleText.trim() || DEFAULT_SAMPLE,
+				language,
+				saveAsClone: true,
+				candidates: 1,
+				take,
+				seed,
+				engine: designEngine.id,
+				model: designModel.alias,
+				quality: 'high',
+				overwrite: false
+			});
+			await studio.refreshVoices();
+		} catch (caught) {
+			error = describeApiError(caught);
+		} finally {
+			savingTake = null;
 		}
 	}
 
@@ -118,12 +161,22 @@
 	{#if result}
 		<div class="space-y-4">
 			<div class="rounded-control border border-rule bg-surface p-4">
-				<p class="text-[14px] font-medium text-ink">“{result.name}” is saved</p>
+				<p class="text-[14px] font-medium text-ink">
+					{result.voiceId ? `“${result.name}” is saved` : 'Audition ready'}
+				</p>
 				<p class="mt-1 text-[12px] leading-5 text-ink-secondary">
-					Designed with {result.engineId} · {result.modelAlias}. It is in Your voices and ready to
-					speak.
+					{#if result.voiceId}
+						Designed with {result.engineId} · {result.modelAlias}. It is in Your voices and ready to
+						speak.
+					{:else}
+						Designed with {result.engineId} · {result.modelAlias}. Save one take to add it to Your
+						voices.
+					{/if}
 				</p>
 			</div>
+			{#if error}
+				<ErrorNotice {error} />
+			{/if}
 			{#if result.candidates.length > 0}
 				<div>
 					<h3 class="mb-1.5 text-[12px] font-medium text-ink-secondary">Audition takes</h3>
@@ -134,10 +187,22 @@
 									Take {candidate.take} · {formatClock(candidate.durationSec)}
 									{#if candidate.seed !== null}· seed {candidate.seed}{/if}
 								</span>
-								<button type="button" class="btn btn-sm" onclick={() => play(index)}>
-									<Play class="size-3" aria-hidden="true" />
-									Play
-								</button>
+								<div class="flex items-center gap-1">
+									<button type="button" class="btn btn-sm" onclick={() => play(index)}>
+										<Play class="size-3" aria-hidden="true" />
+										Play
+									</button>
+									{#if !result.voiceId}
+										<button
+											type="button"
+											class="btn btn-sm btn-primary"
+											disabled={savingTake !== null}
+											onclick={() => void saveTake(candidate.take, candidate.seed)}
+										>
+											{savingTake === candidate.take ? 'Saving…' : 'Save take'}
+										</button>
+									{/if}
+								</div>
 							</li>
 						{/each}
 					</ul>
@@ -217,25 +282,62 @@
 			</div>
 			<div class="grid gap-3 sm:grid-cols-2">
 				<div class="space-y-1">
-					<label class="field-label" for="design-language">Language</label>
-					<select id="design-language" class="select" bind:value={language}>
+					<p class="field-label" id="design-language-label">Language</p>
+					<div class="grid grid-cols-3 gap-1" role="group" aria-labelledby="design-language-label">
 						{#each languages as option (option)}
-							<option value={option}>{option}</option>
+							<button
+								type="button"
+								class={`h-7 rounded-[2px] border px-1 text-[11px] transition-colors ${
+									language === option
+										? 'border-rule-strong bg-signal font-medium text-on-signal'
+										: 'border-rule bg-surface text-ink-secondary hover:border-rule-strong hover:bg-highlight-soft hover:text-ink'
+								}`}
+								aria-pressed={language === option}
+								onclick={() => (language = option)}
+							>
+								{option}
+							</button>
 						{/each}
-					</select>
+					</div>
 				</div>
 				<div class="space-y-1">
-					<label class="field-label" for="design-candidates">Audition takes</label>
-					<select id="design-candidates" class="select" bind:value={candidates}>
-						<option value={1}>1 take</option>
-						<option value={2}>2 takes</option>
-						<option value={3}>3 takes</option>
-					</select>
+					<p class="field-label" id="design-candidates-label">Audition takes</p>
+					<div
+						class="grid grid-cols-3 gap-1"
+						role="group"
+						aria-labelledby="design-candidates-label"
+					>
+						{#each [1, 2, 3] as option (option)}
+							<button
+								type="button"
+								class={`h-7 rounded-[2px] border px-1 text-[11px] transition-colors ${
+									candidates === option
+										? 'border-rule-strong bg-signal font-medium text-on-signal'
+										: 'border-rule bg-surface text-ink-secondary hover:border-rule-strong hover:bg-highlight-soft hover:text-ink'
+								}`}
+								aria-pressed={candidates === option}
+								onclick={() => (candidates = option)}
+							>
+								{option}
+								{option === 1 ? 'take' : 'takes'}
+							</button>
+						{/each}
+					</div>
+					{#if candidates > 1}
+						<p class="text-[11px] leading-4 text-ink-muted">
+							Auditions are not saved automatically. Pick one take after rendering.
+						</p>
+					{/if}
 				</div>
 			</div>
-			<p class="metric text-[11px] text-ink-muted">
-				{designEngine.displayName} · {designModel.alias}
-			</p>
+			<div class="flex items-center justify-between gap-2">
+				<p class="metric text-[11px] text-ink-muted">
+					{designEngine.displayName} · {designModel.alias}
+				</p>
+				{#if !designModel.downloaded}
+					<span class="text-[11px] text-warning">Download the design weights on Models.</span>
+				{/if}
+			</div>
 			{#if error}
 				<ErrorNotice {error} />
 			{/if}

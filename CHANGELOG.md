@@ -57,6 +57,9 @@ packaged UI without making Python users install Node."
   Existing voices can be repaired with `POST /v1/voices/{id}/retranscribe` or the
   **Re-transcribe reference** card action. This fixes cloned voices that spoke the
   reference transcript before the requested line.
+- **Design-voice repair.** The design dialog now prefers a real downloaded
+  VoiceDesign checkpoint instead of the mock engine, uses in-page language/take
+  controls (Brave-safe), and lets a multi-take audition save the chosen take.
 - **Clone-modal hardening.** The microphone recorder now mounts only after the
   user chooses Record, cards are flat so opening the modal does not force dozens
   of shadow layers, files over 128 MiB are rejected before upload, and the clone

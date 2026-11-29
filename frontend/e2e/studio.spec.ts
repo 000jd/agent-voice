@@ -104,6 +104,17 @@ test('long upload opens with a saveable ten-second trim', async ({ page }) => {
 	await dialog.getByRole('button', { name: 'Done', exact: true }).last().click();
 });
 
+test('design dialog uses a real design checkpoint and explicit take buttons', async ({ page }) => {
+	await page.goto('/ui/voices');
+	await page.getByRole('button', { name: 'Design', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Design a voice' });
+	await expect(dialog.getByText(/Qwen3-TTS.*1\.7b-design/)).toBeVisible();
+	await expect(dialog.locator('select')).toHaveCount(0);
+	await dialog.getByRole('button', { name: '2 takes', exact: true }).click();
+	await expect(dialog.getByText(/Auditions are not saved automatically/)).toBeVisible();
+	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+});
+
 test('records a microphone clip with Chromium fake media', async ({ page }) => {
 	await page.goto('/ui/voices');
 	await page.getByRole('button', { name: 'Clone voice', exact: true }).click();
