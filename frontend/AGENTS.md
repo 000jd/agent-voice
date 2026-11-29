@@ -38,6 +38,8 @@ Read it before changing tokens, spacing or a screen.
   yellow/orange surfaces use black `--on-highlight`/`--on-signal` text.
 - No gradients, glows, glass, emoji labels, fake KPIs, fake sparklines or invented
   metadata. Voice avatars are deterministic flat cover tiles, not gradient blobs.
+- Keep cards flat; reserve the hard offset shadow for the yellow command bar and
+  active navigation. Do not mount media APIs in a dialog until the user asks to record.
 - Every timestamp, duration, VRAM figure, seed and character counter is tabular
   (`font-variant-numeric: tabular-nums`; keep mono on metrics).
 - The shell is one 224/64px rail (Speak, Voices, Transcribe, Library, Models,

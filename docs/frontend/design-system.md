@@ -52,7 +52,8 @@ the player stays ink-dark in both.
 - 4/8px spacing grid; 2px control/panel radius; 1px black keylines.
 - 224px expanded / 64px collapsed rail; 64px top bar; dark transport inside the
   content column.
-- Cards and active navigation use a 2px hard offset shadow, never a soft blur.
+- Cards are flat paper with black keylines; only the command bar and active
+  navigation use a single 2px hard offset shadow, never a soft blur.
 - Yellow is the find/select signal; orange is action. They are not decorative
   gradients. No glass, glow, neon or stock imagery.
 
@@ -65,8 +66,8 @@ the player stays ink-dark in both.
 - Inputs/selects/textareas: paper surface, black keyline, 2px radius; focus uses the
   orange ring.
 - Segmented filters: black-framed paper tray; active segment orange with black text.
-- Cards: paper, black keyline, hard offset shadow; voice cards are a grid of objects,
-  presets one card per speaker.
+- Cards: flat paper, black keyline; voice cards are a grid of objects, presets one
+  card per speaker.
 - Monograms: deterministic yellow/orange/sage/peach cover tiles with black initials,
   never gradient blobs or stock faces.
 - Player: ink-black surface, orange transport control, cream title, muted mono

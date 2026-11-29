@@ -57,6 +57,9 @@ packaged UI without making Python users install Node."
   Existing voices can be repaired with `POST /v1/voices/{id}/retranscribe` or the
   **Re-transcribe reference** card action. This fixes cloned voices that spoke the
   reference transcript before the requested line.
+- **Clone-modal hardening.** The microphone recorder now mounts only after the
+  user chooses Record, cards are flat so opening the modal does not force dozens
+  of shadow layers, and files over 128 MiB are rejected in the browser before upload.
 - **Studio verification.** Daemon-served Playwright covers the live speak/clone/
   transcribe/library flow, both themes and four viewports, Axe with zero serious or
   critical findings, and 101 committed screenshots under `docs/frontend/screenshots/`.

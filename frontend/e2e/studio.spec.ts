@@ -108,6 +108,7 @@ test('records a microphone clip with Chromium fake media', async ({ page }) => {
 	await page.goto('/ui/voices');
 	await page.getByRole('button', { name: 'Clone voice', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'Clone a voice' });
+	await dialog.getByRole('button', { name: 'Record with microphone', exact: true }).click();
 	await dialog.getByRole('button', { name: 'Record', exact: true }).click();
 	const stop = dialog.getByRole('button', { name: 'Stop', exact: true });
 	await expect(stop).toBeVisible({ timeout: 10_000 });

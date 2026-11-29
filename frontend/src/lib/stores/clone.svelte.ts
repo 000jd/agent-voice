@@ -23,6 +23,7 @@ export type CloneMode = 'create' | 'add-sample';
 export const MIN_TRIM_SECONDS = 3;
 export const MAX_TRIM_SECONDS = 30;
 export const DEFAULT_TRIM_SECONDS = 10;
+export const MAX_REFERENCE_UPLOAD_BYTES = 128 * 1024 * 1024;
 
 /** A long upload opens with the first ten seconds selected, never the full clip. */
 export function defaultTrimEnd(duration: number): number {
@@ -160,6 +161,16 @@ class CloneStore {
 				code: 'EMPTY_FILE',
 				message: 'That file is empty.',
 				suggestion: 'Choose an audio file with sound in it.',
+				correlationId: ''
+			};
+			return;
+		}
+		if (file.size > MAX_REFERENCE_UPLOAD_BYTES) {
+			this.error = {
+				status: 0,
+				code: 'FILE_TOO_LARGE',
+				message: `“${file.name}” is larger than the Studio's ${MAX_REFERENCE_UPLOAD_BYTES / (1024 * 1024)} MiB upload limit.`,
+				suggestion: 'Choose a shorter clip; a 10–60 second reference is all the daemon needs.',
 				correlationId: ''
 			};
 			return;

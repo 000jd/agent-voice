@@ -2,6 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import Mic from '@lucide/svelte/icons/mic';
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
 	import AudioRecorder from '#lib/components/common/audio-recorder.svelte';
@@ -34,6 +35,7 @@
 	let audioLoading = $state(false);
 	let audioError = $state('');
 	let playingSelection = $state(false);
+	let showRecorder = $state(false);
 
 	async function ensureAudio(): Promise<HTMLAudioElement | null> {
 		if (!clone.draft) return null;
@@ -112,7 +114,9 @@
 	}
 
 	$effect(() => {
-		if (!clone.open) resetAudio();
+		if (clone.open) return;
+		showRecorder = false;
+		resetAudio();
 	});
 
 	onDestroy(resetAudio);
@@ -196,7 +200,19 @@
 
 				<div class="border-t border-rule pt-3">
 					<h3 class="mb-2 text-[12px] font-medium text-ink-secondary">Or record a clip</h3>
-					<AudioRecorder disabled={clone.uploading} onrecorded={handleRecorded} />
+					{#if showRecorder}
+						<AudioRecorder disabled={clone.uploading} onrecorded={handleRecorded} />
+					{:else}
+						<button
+							type="button"
+							class="btn btn-sm"
+							disabled={clone.uploading}
+							onclick={() => (showRecorder = true)}
+						>
+							<Mic class="size-3.5" aria-hidden="true" />
+							Record with microphone
+						</button>
+					{/if}
 				</div>
 			{:else}
 				<div class="rounded-control border border-rule bg-surface p-3">
