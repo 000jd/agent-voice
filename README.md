@@ -2,34 +2,32 @@
 
 # agent-voice
 
-**Headless, UI-free, multi-engine voice cloning, speech synthesis and transcription server for AI agents.**
+**Local speech studio and daemon for voice cloning, narration, transcription, and dubbing.** Work in the [browser Studio](#browser-studio) or automate the same workflows over MCP and HTTP.
 
-[![Release](https://img.shields.io/badge/release-v0.6.0-blue)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v0.7.0-blue)](CHANGELOG.md)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 </div>
 
-> **Status: Beta (v0.6.0).** Install with one command, then let `agent-voice setup`
+> **Status: Beta (v0.7.0).** Install with one command, then let `agent-voice setup`
 > detect the hardware. Linux + NVIDIA CUDA is verified on an RTX 4060 Ti 16 GB (driver
 > 580.178.04, torch 2.11.0+cu128); the CPU engines are verified everywhere. Apple-silicon
 > MPS, AMD ROCm and Windows are **experimental/unverified** — see the
 > [device support matrix](#device-support).
 
-An agent asks for speech over MCP or HTTP; `agent-voice` keeps the GPU idle until
-something actually needs it, routes the request to an isolated engine subprocess,
-and returns a file path or a PCM stream. No desktop app, no web UI, no base64 blobs
-in tool results. Most local TTS servers are built for humans — a window, a waveform,
-a "Generate" button. Agents need deterministic caching, honest error codes, a GPU
-that is genuinely free when idle, and tools that return compact JSON. Since v0.5.0
-the same plugin system also runs **speech recognition**, so an agent can watch a
-video, read it, and re-voice it.
+Studio runs in the browser at `/ui`. Write and save scripts, render multi-speaker
+narration, review audio, edit subtitles, and dub video with translated lines.
+The Python daemon keeps the GPU free between jobs, routes requests to isolated
+engine subprocesses, and serves the packaged Studio without a Node.js runtime.
+Agents get compact JSON, artifact paths, or PCM streams through the same daemon.
 
 ## At a glance
 
 | | |
 |---|---|
 | **Daemon** | FastAPI + FastMCP, Python 3.12, core venv installs **no torch** |
+| **Browser Studio** | Saved scripts, batch narration, voice cloning and design, chapter markers, subtitle editing, and dubbing |
 | **Engines** | `mock` (CPU tone generator), `kokoro` (82M TTS, **CPU default**), `qwen3_tts` (official), `qwen3_tts_fast` (CUDA graphs), `phonon` (ASR, **CPU default**), `mock_asr` (ASR, no deps) |
 | **Kinds** | `kind: tts` speaks, `kind: asr` listens; `device: cpu` engines never take the GPU slot |
 | **Devices** | `auto` · `cpu` · `cuda` · `mps` · `rocm`, per engine — `AGENT_VOICE_DEVICES`, or `engines install <id> --device` to pick the lock root |
@@ -500,6 +498,41 @@ answer `transcribe`; `device: cpu` engines skip the GPU slot entirely. See
 [docs/engines.md](docs/engines.md) and
 [engines/ADDING_AN_ENGINE.md](engines/ADDING_AN_ENGINE.md).
 
+## Browser Studio
+
+The packaged Svelte 5 + SvelteKit 3 Studio lives in [`frontend/`](frontend/) and is
+served by the daemon at `/ui` from release package data. It is a REST client of the
+same daemon; Python users never need Node or Bun to install or run `agent-voice`.
+`agent-voice serve --no-ui` or `AGENT_VOICE_UI=off` disables it.
+
+- **Speak** autosaves named scripts, renders multi-speaker batches, and retries
+  individual lines using cached audio for the other lines.
+- **Voices** previews presets, clones voices from samples, and auditions voice
+  designs.
+- **Transcribe** records or uploads audio and video, edits timed subtitle cues,
+  and exports SRT or VTT.
+- **Dubbing** saves projects with the source transcript and editable translations.
+  Choose a voice and render an MP4, then reopen the project for revisions.
+- **Library** keeps recordings and transcripts searchable. The docked player adds
+  chapter markers to saved recordings.
+- **Models** and **Settings** show engine availability, manage model weights, and
+  provide diagnostics and daemon preferences.
+
+For frontend development:
+
+```bash
+cd frontend
+nvm use                 # Node 24.22.3 (.nvmrc)
+bun install
+bun run dev             # http://127.0.0.1:5173/ui/ (proxies to :8000)
+```
+
+See [frontend/README.md](frontend/README.md) for the dev-key proxy rule, scripts and
+the static serving contract; [docs/frontend/design-system.md](docs/frontend/design-system.md)
+for the visual system and anti-slop rules; and
+[docs/frontend/architecture.md](docs/frontend/architecture.md) for the `/ui`
+mount and package-data layout.
+
 ## Security & consent
 
 - **Loopback by default.** The daemon binds `127.0.0.1`; a pure ASGI guard rejects
@@ -530,6 +563,7 @@ answer `transcribe`; `device: cpu` engines skip the GPU slot entirely. See
 | [docs/troubleshooting.md](docs/troubleshooting.md) | espeak-ng, Phonon install, `sidechaincompress`, spaCy model, CPU wheels, CUDA capture, tokenizer pin, ffmpeg, `doctor`, `PATH_OUTSIDE_BASE`, stale device variants, `AGENT_VOICE_HOME`, common errors |
 | [docs/install/one-command.md](docs/install/one-command.md) | The `curl \| sh` / `irm \| iex` installers, every flag, `agent-voice setup`, uninstall, where your data lives |
 | [docs/install/agent.md](docs/install/agent.md) | MCP client configs, HTTP MCP, LangChain/OpenAI, systemd and Windows autostart, home anchoring |
+| [docs/frontend/phase0-research.md](docs/frontend/phase0-research.md) · [docs/frontend/design-system.md](docs/frontend/design-system.md) · [docs/frontend/architecture.md](docs/frontend/architecture.md) | The frontend dependency/version research and measured probes · the obsidian/cobalt design system, component rules and visual QA · the static SPA, `/ui` serving contract, guard interaction and future package-data plan |
 | [docs/phase0-report.md](docs/phase0-report.md) / [phase0-kokoro-report.md](docs/phase0-kokoro-report.md) / [phase0-asr-report.md](docs/phase0-asr-report.md) / [phase0-devices-report.md](docs/phase0-devices-report.md) | Measured GPU performance, the Kokoro CPU spike, the Phonon ASR CPU spike, and the device-variant measurements behind the support matrix |
 | [CHANGELOG.md](CHANGELOG.md) | Release history, v0.1.0 → v0.6.0 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) | Dev setup and gates · supported versions and threat model |
@@ -545,6 +579,17 @@ uv sync --extra dev
 uv run ruff check . && uv run python -m pytest -v   # no GPU, no torch
 uv run agent-voice engines test mock                 # IPC v1 conformance
 uv run agent-voice pronunciations check "HTTPServer"  # lexicon/code preview
+```
+
+For the preview UI (Node 24.22.3 + Bun 1.4.5, development only):
+
+```bash
+cd frontend
+bun ci
+bun run check && bun run check:svelte5 && bun run lint && bun run test && bun run build
+bun run check:spa
+# live mock-daemon browser suite; needs uv + ffmpeg, no GPU
+bun run test:e2e
 ```
 
 CI runs the same gates on Python 3.12 with no GPU and no secrets; see

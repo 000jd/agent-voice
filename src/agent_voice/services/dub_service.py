@@ -52,14 +52,19 @@ from ..audio_utils import (
     write_srt,
     write_vtt,
 )
+from ..ids import validate_hex_id
+from ..ingest import probe_untrusted
 from ..schemas import (
     AgentVoiceError,
     DubOverflow,
     DubPrepareRequest,
     DubPrepareResult,
+    DubProject,
+    DubProjectSummary,
     DubRenderRequest,
     DubRenderResult,
     DubSegmentSpec,
+    DubTranslationUpdate,
     ErrorCode,
     TranscribeSegment,
 )
@@ -79,6 +84,9 @@ _DUB_ID_RE = re.compile(r"[0-9a-f]{16}")
 an attempt to reach a path outside the dubs tree, and both get the same
 "unknown dub_id" answer rather than a filesystem error.
 """
+
+_ACTIVE_RENDERS: set[Path] = set()
+_UPLOADED_SOURCE = "source.media"
 
 ASR_WAV = "asr.wav"
 """16 kHz mono copy of the source audio, used for ASR and the speaker reference."""
@@ -315,7 +323,45 @@ async def prepare_dub(ctx: Any, payload: DubPrepareRequest) -> DubPrepareResult:
         allow_any_path=ctx.settings.allow_any_path,
         field="media_path",
     )
-    info = probe_media(media)
+    return await _prepare_media(ctx, payload, media)
+
+
+async def prepare_uploaded_dub(
+    ctx: Any,
+    source: Path,
+    *,
+    title: str,
+    language: str | None,
+) -> DubProject:
+    if len(list(ctx.settings.dubs_dir.glob(f"*/{_UPLOADED_SOURCE}"))) >= 20:
+        raise AgentVoiceError(
+            ErrorCode.QUOTA_EXCEEDED,
+            "At most 20 uploaded dub projects can be stored.",
+            "Delete a project you no longer need.",
+        )
+    result = await _prepare_media(
+        ctx,
+        DubPrepareRequest(media_path=str(source), source_language=language),
+        source,
+        upload_title=title,
+    )
+    return get_uploaded_dub(ctx, result.dub_id)
+
+
+async def _prepare_media(
+    ctx: Any,
+    payload: DubPrepareRequest,
+    media: Path,
+    *,
+    upload_title: str | None = None,
+) -> DubPrepareResult:
+    uploaded = upload_title is not None
+    if uploaded:
+        info = probe_untrusted(media, max_seconds=ctx.settings.max_transcribe_seconds)
+        if not info.has_video:
+            raise AgentVoiceError(ErrorCode.BAD_REQUEST, "Choose a video with an audio track.")
+    else:
+        info = probe_media(media)
     if not info.has_audio:
         raise AgentVoiceError(
             ErrorCode.BAD_REQUEST,
@@ -344,71 +390,93 @@ async def prepare_dub(ctx: Any, payload: DubPrepareRequest) -> DubPrepareResult:
     work = ctx.settings.dubs_dir / dub_id
     work.mkdir(parents=True, exist_ok=False)
 
-    # S3 extraction. Two files, two purposes, and both are produced here so the
-    # render stage never touches the container again: 16 kHz mono for ASR, and a
-    # 24 kHz stereo bed so the final mix never resamples per line.
-    extract_asr_wav(media, work / ASR_WAV)
-    extract_bed(media, work / BED_WAV)
+    try:
+        if uploaded:
+            destination = work / _UPLOADED_SOURCE
+            os.replace(media, destination)
+            media = destination
+        # S3 extraction. Two files, two purposes, and both are produced here so the
+        # render stage never touches the container again: 16 kHz mono for ASR, and a
+        # 24 kHz stereo bed so the final mix never resamples per line.
+        extract_asr_wav(media, work / ASR_WAV)
+        extract_bed(media, work / BED_WAV)
 
-    # S4 transcribe. The extracted 16 kHz file is handed over with already_16k, so
-    # the ASR stage does not decode the source a second time just to resample it.
-    target: AsrTarget = resolve_asr_target(
-        settings=ctx.settings,
-        registry=ctx.registry,
-        engine=payload.asr_engine,
-        model=payload.asr_model,
-    )
-    transcript = await transcribe_media(
-        ctx,
-        audio_path=work / ASR_WAV,
-        target=target,
-        language=payload.source_language,
-        # Word timings are not used by a dub: a line is placed by its segment, so
-        # paying for per-word decode tokens would buy nothing.
-        word_timestamps=False,
-        hotwords=payload.hotwords,
-        project=payload.project,
-        already_16k=True,
-    )
-    segments = _full_segments(transcript.segments, transcript.transcript_json_path)
-
-    # S5 speaker reference, best-effort.
-    speaker_ref_path: Path | None = None
-    speaker_ref_text = ""
-    if payload.extract_speaker_ref:
-        speaker_ref_path, speaker_ref_text = _extract_speaker_ref(
-            work, segments, info.duration_sec
+        # S4 transcribe. The extracted 16 kHz file is handed over with already_16k, so
+        # the ASR stage does not decode the source a second time just to resample it.
+        target: AsrTarget = resolve_asr_target(
+            settings=ctx.settings,
+            registry=ctx.registry,
+            engine=payload.asr_engine,
+            model=payload.asr_model,
         )
+        transcript = await transcribe_media(
+            ctx,
+            audio_path=work / ASR_WAV,
+            target=target,
+            language=payload.source_language,
+            # Word timings are not used by a dub: a line is placed by its segment, so
+            # paying for per-word decode tokens would buy nothing.
+            word_timestamps=False,
+            hotwords=payload.hotwords,
+            project=payload.project,
+            already_16k=True,
+            capture=False,
+        )
+        segments = _full_segments(transcript.segments, transcript.transcript_json_path)
+        if uploaded and (not segments or len(segments) > ctx.settings.max_dub_segments):
+            raise AgentVoiceError(
+                ErrorCode.BAD_REQUEST,
+                "The video has no speech or exceeds the dub segment limit.",
+                "Choose a shorter source with speech and try again.",
+            )
 
-    # S6 persist. This file is the contract between the two stages: the agent
-    # translates ``segments`` and comes back with the same slots.
-    project = {
-        "dub_id": dub_id,
-        "media_path": str(media),
-        "duration_sec": info.duration_sec,
-        "source_language": transcript.language or (payload.source_language or ""),
-        "speaker_ref_path": str(speaker_ref_path) if speaker_ref_path else None,
-        "speaker_ref_text": speaker_ref_text,
-        "segments": [segment.model_dump() for segment in segments],
-        "engine_id": transcript.engine_id,
-        "model_alias": transcript.model_alias,
-        "created_at": time.time(),
-    }
-    project_path = work / PROJECT_FILE
-    _atomic_write_json(project_path, project)
+        # S5 speaker reference, best-effort.
+        speaker_ref_path: Path | None = None
+        speaker_ref_text = ""
+        if payload.extract_speaker_ref:
+            speaker_ref_path, speaker_ref_text = _extract_speaker_ref(
+                work, segments, info.duration_sec
+            )
 
-    return DubPrepareResult(
-        dub_id=dub_id,
-        media_path=str(media),
-        duration_sec=round(info.duration_sec, 4),
-        source_language=project["source_language"],
-        speaker_ref_path=project["speaker_ref_path"],
-        speaker_ref_text=speaker_ref_text,
-        segments=segments,
-        engine_id=transcript.engine_id,
-        model_alias=transcript.model_alias,
-        project_json_path=str(project_path),
-    )
+        # S6 persist. This file is the contract between the two stages: the agent
+        # translates ``segments`` and comes back with the same slots.
+        project = {
+            "dub_id": dub_id,
+            "media_path": str(media),
+            "duration_sec": info.duration_sec,
+            "source_language": transcript.language or (payload.source_language or ""),
+            "speaker_ref_path": str(speaker_ref_path) if speaker_ref_path else None,
+            "speaker_ref_text": speaker_ref_text,
+            "segments": [segment.model_dump() for segment in segments],
+            "engine_id": transcript.engine_id,
+            "model_alias": transcript.model_alias,
+            "created_at": time.time(),
+        }
+        if uploaded:
+            project.update(
+                title=upload_title,
+                source_demuxer=info.demuxer,
+                translations=[""] * len(segments),
+                revision=0,
+            )
+        project_path = work / PROJECT_FILE
+        _atomic_write_json(project_path, project)
+
+        return DubPrepareResult(
+            dub_id=dub_id,
+            media_path=str(media),
+            duration_sec=round(info.duration_sec, 4),
+            source_language=project["source_language"],
+            speaker_ref_path=project["speaker_ref_path"],
+            speaker_ref_text=speaker_ref_text,
+            segments=segments,
+            engine_id=transcript.engine_id,
+            model_alias=transcript.model_alias,
+            project_json_path=str(project_path),
+        )
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
 
 
 def _validate_segments(
@@ -524,10 +592,35 @@ async def render_dub(
         The finished media plus what was cached, what overflowed and where the
         subtitle/timing sidecars landed.
     """
-    started = time.perf_counter()
-
+    if _DUB_ID_RE.fullmatch(payload.dub_id) is None:
+        _load_project(ctx.settings.dubs_dir, payload.dub_id)
     work = ctx.settings.dubs_dir / payload.dub_id
-    project = _load_project(work, payload.dub_id)
+    if work in _ACTIVE_RENDERS:
+        raise AgentVoiceError(ErrorCode.WORKER_BUSY, "This dub already has a render in progress.")
+    _ACTIVE_RENDERS.add(work)
+    try:
+        project = _load_project(work, payload.dub_id)
+        if "source_demuxer" not in project:
+            return await _render_project(ctx, payload, project, work, on_progress=on_progress)
+        with tempfile.TemporaryDirectory(dir=work, prefix=".render-") as scratch:
+            return await _render_project(
+                ctx, payload, project, Path(scratch), on_progress=on_progress
+            )
+    finally:
+        _ACTIVE_RENDERS.discard(work)
+
+
+async def _render_project(
+    ctx: Any,
+    payload: DubRenderRequest,
+    project: dict[str, Any],
+    work: Path,
+    *,
+    on_progress: ProgressCallback | None,
+) -> DubRenderResult:
+    started = time.perf_counter()
+    persistent = "source_demuxer" in project
+    project_dir = ctx.settings.dubs_dir / payload.dub_id
     duration_sec = float(project.get("duration_sec") or 0.0)
     media = Path(str(project.get("media_path") or ""))
     if not media.is_file():
@@ -588,6 +681,7 @@ async def render_dub(
     overflows: list[DubOverflow] = []
     cached_lines = 0
     succeeded = False
+    output: Path | None = None
 
     try:
         for position, segment in enumerate(payload.segments):
@@ -648,14 +742,12 @@ async def render_dub(
 
         # S3 placement. An all-silence buffer of the media's length, so a slot with
         # no line is heard as silence rather than shifting everything after it.
-        voice_track = place_on_timeline(
-            lines, work / "voice.wav", duration_sec=duration_sec
-        )
+        voice_track = place_on_timeline(lines, work / "voice.wav", duration_sec=duration_sec)
 
         # S4 mix. The bed only ducks when it exists; a render with
         # keep_original_bed on media whose bed failed to extract still has to work.
         track = voice_track
-        bed = work / BED_WAV
+        bed = project_dir / BED_WAV
         bed_ducked = False
         if payload.keep_original_bed and bed.is_file():
             track, bed_ducked = mix_bed_with_voice(
@@ -670,19 +762,18 @@ async def render_dub(
             # The bed is extracted during prepare, so this means the work dir was
             # tampered with or a retry ran on a partial directory. Say so: a
             # voice-only mix is a different deliverable, not a silent success.
-            logger.warning(
-                "dub %s: original bed missing, rendered voice-only", payload.dub_id
-            )
+            logger.warning("dub %s: original bed missing, rendered voice-only", payload.dub_id)
 
         # S5 subtitles. Built from the *translated* segments: the audience reads
         # what it hears, not the source language.
         cues = [(segment.start_sec, segment.end_sec, segment.text) for segment in payload.segments]
         final = resolve_artifact_path(
-            f"dub_{payload.dub_id}",
+            f"dub_{uuid.uuid4().hex[:16] if persistent else payload.dub_id}",
             ".mp4",
             artifacts_dir=ctx.settings.artifacts_dir,
             mcp_base_path=ctx.settings.mcp_base_path,
         )
+        output = final
         burn_srt: Path | None = None
         srt_path: Path | None = None
         vtt_path: Path | None = None
@@ -701,6 +792,8 @@ async def render_dub(
             final,
             srt=burn_srt,
             burn_subtitles=payload.burn_subtitles,
+            source_demuxer=project.get("source_demuxer"),
+            source_duration=duration_sec,
         )
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
@@ -739,6 +832,10 @@ async def render_dub(
             cached_lines,
             len(overflows),
         )
+        if persistent:
+            latest = _load_project(project_dir, payload.dub_id)
+            latest["result"] = result.model_dump(mode="json")
+            _atomic_write_json(project_dir / PROJECT_FILE, latest)
         succeeded = True
         return result
     finally:
@@ -746,9 +843,98 @@ async def render_dub(
         # intermediate here (bed, asr.wav, per-line WAVs, mixed track) has been
         # consumed. On failure the directory is kept so a retry can reuse the
         # extraction and the synthesis cache instead of paying for them again.
-        if succeeded:
+        if persistent:
+            if not succeeded and output is not None:
+                for suffix in (".mp4", ".srt", ".vtt", ".timing.json"):
+                    output.with_suffix(suffix).unlink(missing_ok=True)
+        elif succeeded:
             shutil.rmtree(work, ignore_errors=True)
         else:
             logger.warning(
                 "dub %s failed; keeping %s so a retry can reuse it", payload.dub_id, work
             )
+
+
+def _uploaded_project(ctx: Any, dub_id: str) -> tuple[Path, dict[str, Any]]:
+    validate_hex_id(dub_id, noun="dub project id")
+    work = ctx.settings.dubs_dir / dub_id
+    if (work / PROJECT_FILE).is_file():
+        project = _load_project(work, dub_id)
+        if "source_demuxer" in project:
+            return work, project
+    raise AgentVoiceError(ErrorCode.RECORD_NOT_FOUND, "No uploaded dub project with that ID.")
+
+
+def get_uploaded_dub(ctx: Any, dub_id: str) -> DubProject:
+    _, project = _uploaded_project(ctx, dub_id)
+    return DubProject(**project, speaker_reference_available=bool(project.get("speaker_ref_path")))
+
+
+def _uploaded_projects(ctx: Any):
+    for source in ctx.settings.dubs_dir.glob(f"*/{_UPLOADED_SOURCE}"):
+        try:
+            _, project = _uploaded_project(ctx, source.parent.name)
+        except AgentVoiceError:
+            continue
+        yield project
+
+
+def list_uploaded_dubs(ctx: Any) -> list[DubProjectSummary]:
+    projects = [DubProjectSummary.model_validate(project) for project in _uploaded_projects(ctx)]
+    return sorted(projects, key=lambda project: project.created_at, reverse=True)
+
+
+def update_uploaded_dub(ctx: Any, dub_id: str, update: DubTranslationUpdate) -> DubProject:
+    work, project = _uploaded_project(ctx, dub_id)
+    if update.revision != project["revision"]:
+        raise AgentVoiceError(
+            ErrorCode.EDIT_CONFLICT,
+            "The translations changed in another session.",
+            "Reopen the project before applying your edits.",
+        )
+    if len(update.translations) != len(project["segments"]):
+        raise AgentVoiceError(ErrorCode.BAD_REQUEST, "Provide one translation for each source cue.")
+    if any(len(text) > ctx.settings.max_text_chars for text in update.translations):
+        raise AgentVoiceError(ErrorCode.TEXT_TOO_LONG, "A translation exceeds the text limit.")
+    project["translations"] = update.translations
+    project["revision"] += 1
+    _atomic_write_json(work / PROJECT_FILE, project)
+    return get_uploaded_dub(ctx, dub_id)
+
+
+def delete_uploaded_dub(ctx: Any, dub_id: str) -> None:
+    work, _project = _uploaded_project(ctx, dub_id)
+    if work in _ACTIVE_RENDERS:
+        raise AgentVoiceError(ErrorCode.WORKER_BUSY, "Stop the active render before deleting it.")
+    shutil.rmtree(work)
+
+
+def uploaded_dub_artifact_ids(ctx: Any) -> set[str]:
+    from ..artifact_store import artifact_id
+
+    ids = set()
+    for project in _uploaded_projects(ctx):
+        result = project.get("result")
+        if result and (identifier := artifact_id(Path(result["file_path"]).name)):
+            ids.add(identifier)
+    return ids
+
+
+def uploaded_dub_media(ctx: Any, dub_id: str, format: str) -> Path:
+    from ..artifact_store import artifact_id
+
+    work, project = _uploaded_project(ctx, dub_id)
+    if format == "source":
+        return work / ASR_WAV
+    result = project.get("result")
+    if not result or (format in ("srt", "vtt") and not result.get(f"{format}_path")):
+        raise AgentVoiceError(ErrorCode.RECORD_NOT_FOUND, "Render the dub to create this file.")
+    identifier = artifact_id(Path(result["file_path"]).name)
+    if identifier is None:
+        raise AgentVoiceError(ErrorCode.RECORD_NOT_FOUND, "The render file is unavailable.")
+    return resolve_artifact_path(
+        f"dub_{identifier}",
+        f".{format}",
+        artifacts_dir=ctx.settings.artifacts_dir,
+        mcp_base_path=ctx.settings.mcp_base_path,
+    )

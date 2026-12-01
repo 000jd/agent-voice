@@ -27,6 +27,7 @@ import hashlib
 import json
 import logging
 import re
+import secrets
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -40,8 +41,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .. import __version__
 from ..bindings import BindingStore
 from ..cache import SynthesisCache
+from ..capture_store import CaptureStore
 from ..config import Settings, get_settings
 from ..engine_registry import EngineRegistry
+from ..event_bus import EventBus
+from ..history_store import HistoryStore
 from ..job_store import JobStore
 from ..pronunciations import PronunciationStore, ScopedLexicon
 from ..schemas import (
@@ -50,7 +54,9 @@ from ..schemas import (
     ErrorCode,
     ErrorResponse,
 )
+from ..script_store import ScriptStore
 from ..security import is_loopback_client
+from ..voice_drafts import VoiceDraftStore
 from ..voice_store import VoiceStore
 from ..worker_manager import WorkerManager
 from .guard import (
@@ -102,8 +108,10 @@ class AppContext:
         # A typo in AGENT_VOICE_DEVICES must fail at startup, not on the first
         # request; the registry is available here and the check is torch-free.
         from ..hardware import validate_device_preferences
+        from ..ingest import configure_ingest
 
         validate_device_preferences(settings, self.registry)
+        configure_ingest(settings.ingest_concurrency)
         self.cache = SynthesisCache(settings.cache_dir, max_gb=settings.max_cache_gb)
         self.voices = VoiceStore(
             settings.voices_dir, max_ref_text_chars=settings.max_ref_text_chars
@@ -118,13 +126,50 @@ class AppContext:
             settings.voices_dir,
             global_path=settings.pronunciations_path,
         )
-        self.jobs = JobStore(settings.jobs_dir)
+        self.events = EventBus()
+        self.drafts = VoiceDraftStore(
+            settings.drafts_dir,
+            ttl_seconds=settings.voice_draft_ttl_seconds,
+            max_count=settings.voice_draft_max_count,
+            max_bytes=settings.voice_draft_max_bytes,
+            quota_bytes=settings.voice_draft_quota_bytes,
+        )
+        self.history = HistoryStore(settings.history_dir, max_items=settings.history_max_items)
+        self.scripts = ScriptStore(settings.data_dir / "scripts.sqlite3")
+        self.captures = CaptureStore(
+            settings.captures_dir,
+            max_items=settings.capture_max_items,
+            max_total_bytes=settings.capture_max_total_bytes,
+            max_transcript_chars=settings.capture_max_transcript_chars,
+        )
+        self.jobs = JobStore(
+            settings.jobs_dir,
+            on_change=lambda job: self.events.publish(
+                "job", {"job": job.model_dump(mode="json")}
+            ),
+        )
         self.workers = WorkerManager(
             settings=settings,
             registry=self.registry,
             cache=self.cache,
             voices=self.voices,
         )
+
+    def prune_retention(self) -> dict[str, int]:
+        """Prune all bounded stores and unreferenced old artifacts."""
+        from ..artifact_store import prune_artifacts
+        from ..services.dub_service import uploaded_dub_artifact_ids
+
+        self.jobs.prune()
+        self.drafts.prune()
+        self.captures.prune()
+        self.history.prune()
+        removed = prune_artifacts(
+            self.settings.artifacts_dir,
+            referenced_ids=self.history.artifact_ids() | uploaded_dub_artifact_ids(self),
+            ttl_seconds=self.settings.artifact_ttl_seconds,
+        )
+        return {"artifacts": removed}
 
 
 def _torch_loaded() -> bool:
@@ -223,7 +268,8 @@ def create_app(*, settings: Settings | None = None, mount_mcp: bool = True) -> F
             logger.info("reconciled %d interrupted job(s) to DAEMON_RESTARTED", reconciled)
         if pruned:
             logger.info("pruned %d stale job record(s)", pruned)
-        ctx.workers.on_reaper_tick = ctx.jobs.prune
+        ctx.prune_retention()
+        ctx.workers.on_reaper_tick = ctx.prune_retention
         try:
             yield
         finally:
@@ -253,6 +299,12 @@ def create_app(*, settings: Settings | None = None, mount_mcp: bool = True) -> F
     app.state.ctx = ctx
 
     allowed_hosts = allowed_host_names(settings)
+
+    from .body_limit import RequestBodyLimitMiddleware
+
+    # Added before the guard so the guard remains the outermost middleware: an
+    # unauthenticated oversized request must still get 401, not a body-size hint.
+    app.add_middleware(RequestBodyLimitMiddleware, max_bytes=settings.ingest_max_bytes)
 
     # One guard for HTTP *and* WebSocket. It rejects a forged Host/Origin and a
     # missing credential before the WebSocket handshake is accepted, and the
@@ -305,13 +357,23 @@ def create_app(*, settings: Settings | None = None, mount_mcp: bool = True) -> F
 
     @app.exception_handler(Exception)
     async def unhandled_error_handler(request: Request, exc: Exception):
+        correlation_id = secrets.token_hex(6)
+        logger.exception(
+            "unhandled error cid=%s path=%s", correlation_id, request.url.path
+        )
         return JSONResponse(
             status_code=500,
-            content=ErrorResponse(
-                error_code="INTERNAL_ERROR",
-                message=str(exc),
-                suggestion="Check the daemon logs for a traceback.",
-            ).model_dump(mode="json"),
+            content={
+                **ErrorResponse(
+                    error_code=ErrorCode.INTERNAL_ERROR,
+                    message="internal server error",
+                    suggestion=(
+                        f"Retry once; if it persists, quote correlation id {correlation_id} "
+                        "when reporting it."
+                    ),
+                ).model_dump(mode="json"),
+                "correlation_id": correlation_id,
+            },
         )
 
     # -- health ----------------------------------------------------------
@@ -329,9 +391,16 @@ def create_app(*, settings: Settings | None = None, mount_mcp: bool = True) -> F
         routes_agent,
         routes_asr,
         routes_bindings,
+        routes_captures,
+        routes_dubs,
         routes_engines,
+        routes_events,
+        routes_history,
         routes_openai,
+        routes_scripts,
+        routes_settings,
         routes_stream,
+        routes_voice_drafts,
         routes_voices,
     )
 
@@ -340,6 +409,13 @@ def create_app(*, settings: Settings | None = None, mount_mcp: bool = True) -> F
         routes_agent,
         routes_asr,
         routes_voices,
+        routes_voice_drafts,
+        routes_history,
+        routes_scripts,
+        routes_captures,
+        routes_dubs,
+        routes_events,
+        routes_settings,
         routes_engines,
         routes_bindings,
         routes_stream,
@@ -389,6 +465,11 @@ def create_app(*, settings: Settings | None = None, mount_mcp: bool = True) -> F
             )
         media_type = ARTIFACT_MEDIA_TYPES.get(path.suffix, "application/octet-stream")
         return FileResponse(path, media_type=media_type)
+
+    if settings.ui_enabled:
+        from .routes_ui import register_ui
+
+        register_ui(app, settings)
 
     if mcp_app is not None:
         app.mount("/mcp", mcp_app)

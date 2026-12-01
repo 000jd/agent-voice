@@ -32,7 +32,7 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 
 from agent_voice.api.app import AppContext, create_app
-from agent_voice.audio_utils import probe_media
+from agent_voice.audio_utils import mix_bed_with_voice, probe_media
 from agent_voice.config import Settings
 from agent_voice.schemas import (
     AgentVoiceError,
@@ -421,6 +421,19 @@ async def test_render_refuses_a_traversal_dub_id_without_reading_it(
 # ---------------------------------------------------------------------------
 # 2. render_dub, end to end
 # ---------------------------------------------------------------------------
+
+
+def test_bed_mix_preserves_dialogue_after_the_original_audio_ends(tmp_path: Path) -> None:
+    bed = tmp_path / "bed.wav"
+    voice = tmp_path / "voice.wav"
+    sf.write(bed, [0.0] * SAMPLE_RATE, SAMPLE_RATE)
+    sf.write(voice, [0.0] * SAMPLE_RATE + [0.2] * SAMPLE_RATE, SAMPLE_RATE)
+
+    mixed, _ = mix_bed_with_voice(bed, voice, tmp_path / "mixed.wav")
+
+    audio, rate = sf.read(mixed)
+    assert len(audio) == 2 * rate
+    assert abs(audio[-(rate // 2)]).max() > 0.1
 
 
 async def test_render_dub_places_translated_lines_into_the_source_video(
@@ -856,3 +869,43 @@ async def test_rest_dub_prepare_confines_media_to_the_inbox(
         )
         assert accepted.status_code == 200, accepted.text
         assert accepted.json()["dub_id"]
+
+
+async def test_uploaded_dub_can_be_reopened_and_rerendered(
+    settings: Settings, synth_video: Path,
+):
+    with TestClient(create_app(settings=settings, mount_mcp=False)) as client:
+        prepared = client.post(
+            "/v1/dubs", files={"file": ("source.mp4", synth_video.read_bytes(), "video/mp4")},
+        )
+        assert prepared.status_code == 201, prepared.text
+        project = prepared.json()
+        dub_id = project["dub_id"]
+        path = f"/v1/dubs/{dub_id}"
+        body = _dub_request(project["segments"], dub_id)
+        translations = [segment["text"] for segment in body["segments"]]
+        saved = client.put(
+            f"{path}/translations", json={"revision": 0, "translations": translations}
+        )
+        assert saved.status_code == 200, saved.text
+        assert client.put(
+            f"{path}/translations", json={"revision": 0, "translations": translations}
+        ).status_code == 409
+        started = client.post("/v1/agent/dub/jobs", json=body)
+        assert started.status_code == 200, started.text
+        job = await _await_job(client, started.json()["job_id"])
+        assert job["status"] == "succeeded", job
+        assert client.get(f"{path}/media/mp4").headers["content-type"] == "video/mp4"
+        assert "Mock line" in client.get(f"{path}/media/srt").text
+
+    with TestClient(create_app(settings=settings, mount_mcp=False)) as client:
+        reopened = client.get(path).json()
+        assert reopened["translations"] == translations
+        assert reopened["result"]["file_path"] == job["result"]["file_path"]
+        body["segments"][0]["text"] = "Revision."
+        second = client.post("/v1/agent/dub/render", json=body)
+        assert second.status_code == 200, second.text
+        assert second.json()["cached_segments"] == len(translations) - 1
+        assert "Revision." in client.get(f"{path}/media/vtt").text
+        assert client.delete(path).status_code == 204
+        assert client.get(f"{path}/media/mp4").status_code == 404

@@ -152,10 +152,40 @@ Change these only with intent, and prefer `.env` over exporting them ad hoc:
 | `AGENT_VOICE_ALLOW_ANY_PATH` | `false` | Agent reference reads confined to the inbox |
 | `AGENT_VOICE_TOOLSET` | `auto` | `core` for an agent that only needs to make audio |
 
+### Web UI
+
+The daemon serves the packaged static SPA at `/ui`; `AGENT_VOICE_UI=off` or
+`serve --no-ui` disables it. Static assets cannot be bearer-protected: a browser
+fetching a script or font cannot attach `Authorization`. Host/Origin checks still
+apply, and `/v1`, `/audio`, `/mcp`, `/docs`, `/redoc` and `/openapi*` keep their
+bearer requirement. There is no CORS and no UI editor for the Tier-A settings above.
+The Vite dev proxy injects `AGENT_VOICE_DEV_API_KEY` server-side and rewrites
+`Origin` only for its own proxied requests; it does not widen the guard for the
+browser. Do not expose `/ui` beyond loopback without a key.
+
 If you front the daemon with a reverse proxy, you are outside the supported
 topology: the Host/Origin guard is designed for loopback, and a proxy must pass
 the correct headers, terminate auth itself, and be added to
 `AGENT_VOICE_ALLOWED_HOSTS`. Do not expose the port directly to the internet.
+
+## Uploaded media
+
+`POST /v1/voice-drafts` and `POST /v1/audio/transcriptions` accept caller media,
+so they are treated as hostile bytes. The daemon sniffs a 16 KiB header into a
+closed demuxer table, forces `-f`, and uses `-protocol_whitelist file` plus a
+server-side `-format_whitelist`; playlists, concat scripts, archives and unknown
+signatures are `415`. ffprobe/ffmpeg run with `-max_streams`, input `-t`, output
+`-fs`, `stdin=DEVNULL`, a sanitized environment, a short timeout and process-group
+TERM→KILL. Uploads are streamed into 0700/O_EXCL staging at 0600 with a counted
+byte cap. Drafts have a TTL and quota; history/capture retention never deletes an
+artifact still referenced by a live record.
+
+The import/export zip path rejects traversal, absolute/drive/backslash names,
+symlinks, encrypted members, duplicate case-folded names, excessive entries/bytes
+and extreme compression ratios.
+
+If the installed ffmpeg lacks a required whitelist option, the daemon must not
+silently fall back to auto-demuxing. Upgrade ffmpeg instead.
 
 ## Voice cloning: consent is the operator's responsibility
 

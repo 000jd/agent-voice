@@ -7,6 +7,7 @@ interpolation into a shell anywhere in this project.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 import subprocess
@@ -28,16 +29,43 @@ _SPLIT_RE = re.compile(
 
 TARGET_LUFS = -16.0
 
+logger = logging.getLogger(__name__)
+
 
 def _run(argv: list[str], *, timeout: float = 120.0) -> subprocess.CompletedProcess[bytes]:
-    """Run an external tool with an argv list. Never a shell string."""
-    return subprocess.run(
-        argv,
-        capture_output=True,
-        check=False,
-        timeout=timeout,
-        shell=False,
-    )
+    """Run an external tool with an argv list. Never a shell string.
+
+    stdin is closed and the child is its own session so a malformed input cannot
+    consume the daemon's stdin or leave an orphan. The ingest module owns the
+    stricter untrusted-input path; this helper covers daemon-owned conversions.
+    """
+    import os
+
+    from .ingest import ingest_slot
+
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+    }
+    try:
+        with ingest_slot():
+            return subprocess.run(
+                argv,
+                capture_output=True,
+                check=False,
+                timeout=timeout,
+                shell=False,
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+                env=env,
+            )
+    except subprocess.TimeoutExpired as exc:
+        raise AgentVoiceError(
+            ErrorCode.TIMEOUT,
+            f"{Path(argv[0]).name} exceeded {timeout:.0f}s",
+            "Use a shorter or simpler file; the daemon enforces a hard timeout.",
+        ) from exc
 
 
 _BANNER_PREFIXES = (
@@ -109,9 +137,10 @@ def probe_duration(path: Path) -> float:
         ]
     )
     if result.returncode != 0:
+        logger.warning("ffprobe failed: %s", _ffmpeg_error_tail(result.stderr))
         raise AgentVoiceError(
             ErrorCode.INVALID_REF_AUDIO,
-            f"ffprobe failed: {_ffmpeg_error_tail(result.stderr)}",
+            "unsupported or corrupt audio",
             "Provide a decodable audio file.",
         )
     try:
@@ -143,13 +172,20 @@ def canonicalise_ref_audio(
         filters.append("silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.1")
         filters.append("areverse")
 
+    from .ingest import input_options, sniff_demuxer
+
+    demuxer = sniff_demuxer(source)
     result = _run(
         [
             "ffmpeg",
             "-nostdin",
             "-y",
+            *input_options(demuxer, 60.0),
             "-i",
             str(source),
+            "-vn",
+            "-sn",
+            "-dn",
             "-ac",
             "1",
             "-ar",
@@ -158,13 +194,17 @@ def canonicalise_ref_audio(
             "s16",
             "-af",
             ",".join(filters),
+            "-fs",
+            str(256 * 1024**2),
             str(destination),
-        ]
+        ],
+        timeout=120.0,
     )
     if result.returncode != 0:
+        logger.warning("could not decode reference audio: %s", _ffmpeg_error_tail(result.stderr))
         raise AgentVoiceError(
             ErrorCode.INVALID_REF_AUDIO,
-            f"could not decode reference audio: {_ffmpeg_error_tail(result.stderr)}",
+            "unsupported or corrupt audio",
             "Supply a WAV/MP3/FLAC/OGG file ffmpeg can read.",
         )
 
@@ -614,66 +654,24 @@ def probe_media(path: Path) -> MediaInfo:
     the same one the clone path asks for: supply something ffmpeg understands.
     """
     _require_ffmpeg()
-    result = _run(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_streams",
-            "-show_format",
-            "-of",
-            "json",
-            str(path),
-        ]
+    from .ingest import probe_untrusted
+
+    info = probe_untrusted(
+        Path(path),
+        max_seconds=24 * 3600,
+        max_streams=8,
+        max_channels=8,
+        max_sample_rate=192_000,
+        timeout=5.0,
+        require_audio=False,
     )
-    if result.returncode != 0:
-        raise AgentVoiceError(
-            ErrorCode.INVALID_REF_AUDIO,
-            f"could not probe {Path(path).name}: {_ffmpeg_error_tail(result.stderr)}",
-            "Provide a file ffmpeg can demux (mp4, mkv, mov, wav, mp3, ...). If the "
-            "file is fine, check that ffmpeg/ffprobe are installed and on PATH.",
-        )
-    try:
-        payload = json.loads(result.stdout)
-    except json.JSONDecodeError as exc:
-        raise AgentVoiceError(
-            ErrorCode.INVALID_REF_AUDIO,
-            f"could not parse ffprobe output for {Path(path).name}: {exc}",
-            "Provide a file ffmpeg can demux; a truncated or non-media file is the "
-            "usual cause.",
-        ) from exc
-
-    streams = payload.get("streams") or []
-    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
-    video = next((s for s in streams if s.get("codec_type") == "video"), None)
-
-    duration = 0.0
-    try:
-        duration = float((payload.get("format") or {}).get("duration") or 0.0)
-    except (TypeError, ValueError):
-        duration = 0.0
-    if duration <= 0:
-        # Some containers carry the duration only on the stream (a raw segment, an
-        # mpeg-ts off an encoder). The longest stream is the honest answer.
-        for stream in streams:
-            try:
-                duration = max(duration, float(stream.get("duration") or 0.0))
-            except (TypeError, ValueError):
-                continue
-
-    def _int(value: object) -> int:
-        try:
-            return int(value or 0)
-        except (TypeError, ValueError):
-            return 0
-
     return MediaInfo(
         path=Path(path),
-        duration_sec=duration,
-        has_audio=audio is not None,
-        has_video=video is not None,
-        sample_rate=_int((audio or {}).get("sample_rate")),
-        channels=_int((audio or {}).get("channels")),
+        duration_sec=info.duration_sec,
+        has_audio=info.has_audio,
+        has_video=info.has_video,
+        sample_rate=info.sample_rate,
+        channels=info.channels,
     )
 
 
@@ -689,30 +687,40 @@ def extract_asr_wav(source: Path, destination: Path) -> float:
     Returns the extracted duration in seconds.
     """
     _require_ffmpeg()
+    from .ingest import input_options, sniff_demuxer
+
     destination.parent.mkdir(parents=True, exist_ok=True)
+    demuxer = sniff_demuxer(source)
     result = _run(
         [
             "ffmpeg",
             "-nostdin",
             "-y",
+            *input_options(demuxer, 3600.0),
             "-i",
             str(source),
+            "-map",
+            "0:a:0",
             "-vn",
+            "-sn",
+            "-dn",
             "-ac",
             "1",
             "-ar",
             "16000",
             "-sample_fmt",
             "s16",
+            "-fs",
+            str(256 * 1024**2),
             str(destination),
         ],
         timeout=600.0,
     )
     if result.returncode != 0:
+        logger.warning("could not extract ASR audio: %s", _ffmpeg_error_tail(result.stderr))
         raise AgentVoiceError(
             ErrorCode.INVALID_REF_AUDIO,
-            f"could not extract audio from {Path(source).name}: "
-            f"{_ffmpeg_error_tail(result.stderr)}",
+            "unsupported or corrupt audio",
             "Provide a file with a decodable audio stream.",
         )
     return probe_duration(destination)
@@ -727,30 +735,40 @@ def extract_bed(source: Path, destination: Path) -> float:
     decision would be made as a side effect of the filter graph.
     """
     _require_ffmpeg()
+    from .ingest import input_options, sniff_demuxer
+
     destination.parent.mkdir(parents=True, exist_ok=True)
+    demuxer = sniff_demuxer(source)
     result = _run(
         [
             "ffmpeg",
             "-nostdin",
             "-y",
+            *input_options(demuxer, 3600.0),
             "-i",
             str(source),
+            "-map",
+            "0:a:0",
             "-vn",
+            "-sn",
+            "-dn",
             "-ac",
             "2",
             "-ar",
             str(SAMPLE_RATE),
             "-sample_fmt",
             "s16",
+            "-fs",
+            str(256 * 1024**2),
             str(destination),
         ],
         timeout=600.0,
     )
     if result.returncode != 0:
+        logger.warning("could not extract the original bed: %s", _ffmpeg_error_tail(result.stderr))
         raise AgentVoiceError(
             ErrorCode.INVALID_REF_AUDIO,
-            f"could not extract the original bed from {Path(source).name}: "
-            f"{_ffmpeg_error_tail(result.stderr)}",
+            "unsupported or corrupt audio",
             "Provide a file with a decodable audio stream.",
         )
     return probe_duration(destination)
@@ -775,26 +793,38 @@ def slice_clip(
     final reference format.
     """
     _require_ffmpeg()
+    from .ingest import input_options, sniff_demuxer
+
     destination.parent.mkdir(parents=True, exist_ok=True)
+    demuxer = sniff_demuxer(source)
     result = _run(
         [
             "ffmpeg",
             "-nostdin",
             "-y",
+            *input_options(demuxer, max(0.0, start_sec) + max(0.0, duration_sec)),
             "-ss",
             f"{max(0.0, start_sec):.3f}",
             "-t",
             f"{max(0.0, duration_sec):.3f}",
             "-i",
             str(source),
+            "-map",
+            "0:a:0",
+            "-vn",
+            "-sn",
+            "-dn",
+            "-fs",
+            str(256 * 1024**2),
             str(destination),
         ],
         timeout=600.0,
     )
     if result.returncode != 0:
+        logger.warning("could not slice media: %s", _ffmpeg_error_tail(result.stderr))
         raise AgentVoiceError(
             ErrorCode.INVALID_REF_AUDIO,
-            f"could not slice {Path(source).name}: {_ffmpeg_error_tail(result.stderr)}",
+            "unsupported or corrupt audio",
             "Check the source is decodable and the window is inside its duration.",
         )
     return probe_duration(destination)
@@ -970,11 +1000,13 @@ def mix_bed_with_voice(
     destination.parent.mkdir(parents=True, exist_ok=True)
 
     threshold = 10 ** (duck_db / 20.0)
+    # The voice track spans the timeline. Keep it first so a shorter bed cannot
+    # drop dialogue near the end of the dub.
     ducked_filter = (
         "[1:a]asplit=2[v1][sc];"
         f"[0:a][sc]sidechaincompress=threshold={threshold:.6f}:ratio=8:"
         "attack=20:release=300[bed];"
-        "[bed][v1]amix=inputs=2:duration=first:dropout_transition=0,"
+        "[v1][bed]amix=inputs=2:duration=first:dropout_transition=0,"
         "alimiter=limit=0.97[a]"
     )
     result = _run(
@@ -1011,7 +1043,7 @@ def mix_bed_with_voice(
         )
 
     plain_filter = (
-        "[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=0,"
+        "[1:a][0:a]amix=inputs=2:duration=first:dropout_transition=0,"
         "alimiter=limit=0.97[a]"
     )
     result = _run(
@@ -1057,7 +1089,7 @@ def _escape_filter_path(path: Path) -> str:
     backslash must be escaped first so the escapes added below survive.
     """
     text = str(Path(path).expanduser().resolve())
-    for char in ("\\", ":", "'", ",", "[", "]"):
+    for char in ("\\", ":", "'", ",", ";", "[", "]", "\n", "\r"):
         text = text.replace(char, "\\" + char)
     return text
 
@@ -1069,12 +1101,16 @@ def mux_video(
     *,
     srt: Path | None = None,
     burn_subtitles: bool = False,
+    source_demuxer: str | None = None,
+    source_duration: float = 3600,
 ) -> bool:
     """Put ``audio`` into ``media``'s container, returning whether video was copied.
 
     The non-burn path remuxes the video stream untouched (``-c:v copy``): a dub
     changes the audio, and re-encoding picture nobody asked to change is a quality
     loss and a large CPU bill for no benefit.
+    Let both mapped streams finish so audio packet boundaries cannot cut the
+    final video frames during stream copy.
 
     The burn path re-encodes, which is unavoidable when subtitles become pixels,
     and it fails loudly: a caller who asked for burned-in subtitles and silently
@@ -1091,7 +1127,12 @@ def mux_video(
     """
     _require_ffmpeg()
     destination.parent.mkdir(parents=True, exist_ok=True)
-    has_video = probe_media(media).has_video
+    from .ingest import input_options
+
+    # Server-staged video has already been probed with the forced demuxer.
+    # Carry the restrictions forward to the final mux.
+    has_video = True if source_demuxer else probe_media(media).has_video
+    source_options = input_options(source_demuxer, source_duration + 0.05) if source_demuxer else []
 
     if burn_subtitles:
         if srt is None:
@@ -1112,6 +1153,7 @@ def mux_video(
             "ffmpeg",
             "-nostdin",
             "-y",
+            *source_options,
             "-i",
             str(media),
             "-i",
@@ -1141,6 +1183,7 @@ def mux_video(
             "ffmpeg",
             "-nostdin",
             "-y",
+            *source_options,
             "-i",
             str(media),
             "-i",
@@ -1155,7 +1198,6 @@ def mux_video(
             "aac",
             "-b:a",
             "192k",
-            "-shortest",
             "-movflags",
             "+faststart",
             str(destination),
@@ -1168,7 +1210,6 @@ def mux_video(
             f"could not mux the dub into {Path(destination).name}: "
             f"{_ffmpeg_error_tail(result.stderr)}",
             "Check that the source media is decodable and that this ffmpeg build "
-            "provides the aac encoder"
-            + (" and the subtitles filter." if burn_subtitles else "."),
+            "provides the aac encoder" + (" and the subtitles filter." if burn_subtitles else "."),
         )
     return has_video and not burn_subtitles
