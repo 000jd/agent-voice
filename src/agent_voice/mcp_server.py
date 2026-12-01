@@ -23,8 +23,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+from importlib.resources import files
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any, Literal, NoReturn
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
@@ -156,6 +157,15 @@ def _with_default_pause(beats: list[BeatSpec], pause_after_sec: float) -> list[B
 def _check_pronunciations(pronunciations: dict[str, str] | None) -> None:
     """Reject an oversized per-call map as a structured tool error."""
     check_pronunciation_map(pronunciations)
+
+
+def _check_text_limit(text: str, maximum: int) -> None:
+    if len(text) > maximum:
+        raise AgentVoiceError(
+            ErrorCode.TEXT_TOO_LONG,
+            f"text is {len(text)} characters, limit is {maximum}",
+            "Split it up or use speak_script.",
+        )
 
 
 def _preset_speech_surface(
@@ -297,12 +307,18 @@ def _dubbing_available(entries: list[EngineEntry]) -> bool:
 def _guide_text() -> str:
     """Read the agent guide, falling back to a short summary when it is absent.
 
-    Two roots are tried because the daemon can be started from the repo root or
+    Wheels include the guide as package data. Two roots cover editable installs
+    because the daemon can be started from the repo root or
     from anywhere at all (systemd, an MCP client's cwd, a container): cwd covers
     an explicit checkout, walking up from ``__file__`` covers a run started
     elsewhere. A missing guide must not turn a documentation resource into an
     error the agent has to handle, hence the fallback instead of a raise.
     """
+    try:
+        return files("agent_voice").joinpath(*SKILL_DOC_RELATIVE.parts).read_text("utf-8")
+    except OSError:
+        pass
+
     candidates = [Path.cwd() / SKILL_DOC_RELATIVE]
     candidates += [parent / SKILL_DOC_RELATIVE for parent in Path(__file__).resolve().parents]
     for candidate in candidates:
@@ -447,6 +463,78 @@ def build_mcp_server(ctx) -> FastMCP:
             "gpu_status": await ctx.workers.gpu_status(),
         }
 
+    @tool(annotations=read_only)
+    async def preview_pronunciation(
+        text: str,
+        project: str | None = None,
+        voice_id: str | None = None,
+        pronunciations: dict[str, str] | None = None,
+        markup: bool = True,
+        spell_identifiers: bool = False,
+        paragraph_gap_ms: int = 0,
+    ) -> dict[str, Any]:
+        """Read exact engine input text without synthesis. Pass voice_id for voice rules."""
+        from .markup import parse_markup
+        from .services.utterance_service import plan_utterance
+
+        try:
+            _check_text_limit(text, settings.max_text_chars)
+            _check_pronunciations(pronunciations)
+            script = parse_markup(text, markup=markup, paragraph_gap_ms=paragraph_gap_ms)
+            if voice_id is not None:
+                ctx.voices.get(voice_id)
+            plan = plan_utterance(
+                ctx,
+                script,
+                voice_id=voice_id,
+                project=project,
+                spell_identifiers=spell_identifiers,
+                overrides=pronunciations,
+            )
+            return {
+                "display_text": plan.display_text,
+                "spoken_segments": [segment.text for segment in plan.speech],
+                "warnings": list(plan.warnings),
+            }
+        except AgentVoiceError as exc:
+            _raise_tool_error(exc)
+
+    @tool(annotations=ToolAnnotations(idempotent_hint=True, destructive_hint=True))
+    async def set_pronunciation(
+        word: str,
+        replacement: str,
+        scope: Literal["global", "project", "voice"],
+        scope_id: str | None = None,
+    ) -> dict[str, str | None]:
+        """Save or replace a requested rule. scope_id is the project slug or voice ID."""
+        try:
+            if scope == "global" and scope_id is not None:
+                raise ValueError("global scope does not take scope_id")
+            if scope != "global" and not scope_id:
+                raise ValueError(f"{scope} scope requires scope_id")
+            ctx.lexicon.set_entry(
+                word,
+                replacement,
+                project=scope_id if scope == "project" else None,
+                voice_id=scope_id if scope == "voice" else None,
+            )
+            return {
+                "scope": scope,
+                "scope_id": scope_id,
+                "word": word.strip(),
+                "replacement": replacement,
+            }
+        except AgentVoiceError as exc:
+            _raise_tool_error(exc)
+        except ValueError as exc:
+            _raise_tool_error(
+                AgentVoiceError(
+                    ErrorCode.BAD_REQUEST,
+                    f"could not write pronunciation: {exc}",
+                    "Check the scope, entry length and the 500-entry cap.",
+                )
+            )
+
     # -- synthesis ------------------------------------------------------
     @tool(annotations=idempotent)
     async def speak(
@@ -507,13 +595,7 @@ def build_mcp_server(ctx) -> FastMCP:
                 paragraph_gap_ms=paragraph_gap_ms,
                 project=project,
             )
-            if len(request.text) > settings.max_text_chars:
-                raise AgentVoiceError(
-                    ErrorCode.TEXT_TOO_LONG,
-                    f"text is {len(request.text)} characters, limit is "
-                    f"{settings.max_text_chars}",
-                    "Split it up or use speak_script.",
-                )
+            _check_text_limit(request.text, settings.max_text_chars)
 
             def resolve():
                 return resolve_target(
@@ -561,6 +643,7 @@ def build_mcp_server(ctx) -> FastMCP:
         format: ResponseFormat = "wav",
         export_srt: bool = True,
         pause_after_sec: float = 0.0,
+        audiobook_title: str | None = None,
         pronunciations: dict[str, str] | None = None,
         markup: bool = True,
         spell_identifiers: bool = False,
@@ -582,6 +665,7 @@ def build_mcp_server(ctx) -> FastMCP:
                 quality=quality,
                 format=format,
                 export_srt=export_srt,
+                audiobook_title=audiobook_title,
                 pronunciations=pronunciations,
                 markup=markup,
                 spell_identifiers=spell_identifiers,
@@ -601,6 +685,7 @@ def build_mcp_server(ctx) -> FastMCP:
         format: ResponseFormat = "wav",
         export_srt: bool = True,
         pause_after_sec: float = 0.0,
+        audiobook_title: str | None = None,
         pronunciations: dict[str, str] | None = None,
         markup: bool = True,
         spell_identifiers: bool = False,
@@ -620,6 +705,7 @@ def build_mcp_server(ctx) -> FastMCP:
                 quality=quality,
                 format=format,
                 export_srt=export_srt,
+                audiobook_title=audiobook_title,
                 pronunciations=pronunciations,
                 markup=markup,
                 spell_identifiers=spell_identifiers,

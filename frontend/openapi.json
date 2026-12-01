@@ -20,6 +20,20 @@
       },
       "BeatSpec": {
         "properties": {
+          "chapter_title": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Title"
+          },
           "engine": {
             "anyOf": [
               {
@@ -1051,6 +1065,16 @@
             "title": "Duration Sec",
             "type": "number"
           },
+          "render_options": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DubRenderOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "result": {
             "anyOf": [
               {
@@ -1132,6 +1156,110 @@
           "created_at"
         ],
         "title": "DubProjectSummary",
+        "type": "object"
+      },
+      "DubRenderOptions": {
+        "properties": {
+          "auto_clone_source": {
+            "default": false,
+            "title": "Auto Clone Source",
+            "type": "boolean"
+          },
+          "bed_duck_db": {
+            "default": -18.0,
+            "maximum": 0.0,
+            "minimum": -40.0,
+            "title": "Bed Duck Db",
+            "type": "number"
+          },
+          "burn_subtitles": {
+            "default": false,
+            "title": "Burn Subtitles",
+            "type": "boolean"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "export_srt": {
+            "default": true,
+            "title": "Export Srt",
+            "type": "boolean"
+          },
+          "keep_original_bed": {
+            "default": true,
+            "title": "Keep Original Bed",
+            "type": "boolean"
+          },
+          "max_atempo": {
+            "default": 1.35,
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Max Atempo",
+            "type": "number"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "quality": {
+            "default": "high",
+            "enum": [
+              "high",
+              "fast"
+            ],
+            "title": "Quality",
+            "type": "string"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          }
+        },
+        "title": "DubRenderOptions",
         "type": "object"
       },
       "DubRenderRequest": {
@@ -1216,6 +1344,18 @@
             "title": "Quality",
             "type": "string"
           },
+          "revision": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "segments": {
             "items": {
               "$ref": "#/components/schemas/DubSegmentSpec"
@@ -1298,6 +1438,22 @@
             },
             "title": "Overflow Warnings",
             "type": "array"
+          },
+          "review_audio": {
+            "default": false,
+            "title": "Review Audio",
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
           },
           "segments_count": {
             "title": "Segments Count",
@@ -1757,6 +1913,16 @@
             "title": "Engine",
             "type": "string"
           },
+          "finishing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceFinishing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "model": {
             "title": "Model",
             "type": "string"
@@ -1837,6 +2003,16 @@
               }
             ],
             "title": "Engine"
+          },
+          "finishing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceFinishing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "model": {
             "anyOf": [
@@ -2119,6 +2295,20 @@
       },
       "ScriptRequest": {
         "properties": {
+          "audiobook_title": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiobook Title"
+          },
           "beats": {
             "items": {
               "$ref": "#/components/schemas/BeatSpec"
@@ -3041,6 +3231,31 @@
         "title": "VoiceEngineSupport",
         "type": "object"
       },
+      "VoiceFinishing": {
+        "properties": {
+          "bass_db": {
+            "default": 0,
+            "maximum": 9.0,
+            "minimum": -9.0,
+            "title": "Bass Db",
+            "type": "number"
+          },
+          "compression": {
+            "default": false,
+            "title": "Compression",
+            "type": "boolean"
+          },
+          "treble_db": {
+            "default": 0,
+            "maximum": 9.0,
+            "minimum": -9.0,
+            "title": "Treble Db",
+            "type": "number"
+          }
+        },
+        "title": "VoiceFinishing",
+        "type": "object"
+      },
       "VoiceListResponse": {
         "properties": {
           "voices": {
@@ -3059,6 +3274,16 @@
       },
       "VoicePatchRequest": {
         "properties": {
+          "finishing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceFinishing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "language": {
             "anyOf": [
               {
@@ -3283,6 +3508,9 @@
             },
             "title": "Engine Support",
             "type": "array"
+          },
+          "finishing": {
+            "$ref": "#/components/schemas/VoiceFinishing"
           },
           "has_preview": {
             "default": false,
@@ -4565,6 +4793,7 @@
             "schema": {
               "enum": [
                 "source",
+                "wav",
                 "mp4",
                 "srt",
                 "vtt"
@@ -5000,6 +5229,46 @@
           }
         },
         "summary": "Get History",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/v1/history/{entry_id}/audiobook": {
+      "get": {
+        "operationId": "script_audiobook_v1_history__entry_id__audiobook_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Script Audiobook",
         "tags": [
           "history"
         ]

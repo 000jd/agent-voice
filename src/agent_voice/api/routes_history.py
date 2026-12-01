@@ -76,6 +76,24 @@ async def script_subtitles(entry_id: str, format: str, request: Request):
     return FileResponse(path, filename=path.name)
 
 
+@router.get("/v1/history/{entry_id}/audiobook")
+async def script_audiobook(entry_id: str, request: Request):
+    from ..ids import validate_hex_id
+    from ..security import resolve_artifact_path
+
+    ctx = request.app.state.ctx
+    item = ctx.history.get(entry_id)
+    if item.kind != "script" or not item.artifact_id:
+        raise AgentVoiceError(ErrorCode.RECORD_NOT_FOUND, "This entry has no audiobook.")
+    path = resolve_artifact_path(
+        validate_hex_id(item.artifact_id), ".m4b", artifacts_dir=ctx.settings.artifacts_dir,
+        mcp_base_path=ctx.settings.mcp_base_path,
+    )
+    if not path.is_file():
+        raise AgentVoiceError(ErrorCode.RECORD_NOT_FOUND, "This entry has no audiobook.")
+    return FileResponse(path, media_type="audio/mp4", filename=path.name)
+
+
 @router.delete("/v1/history/{entry_id}")
 async def delete_history(entry_id: str, request: Request):
     ctx = request.app.state.ctx

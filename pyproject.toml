@@ -87,6 +87,9 @@ agent-voice = "agent_voice.cli:app"
 [tool.hatch.build.targets.wheel]
 packages = ["src/agent_voice"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"skills/agent-voice/SKILL.md" = "agent_voice/skills/agent-voice/SKILL.md"
+
 [tool.hatch.build.targets.sdist]
 exclude = ["/frontend", "/frontend/**"]
 

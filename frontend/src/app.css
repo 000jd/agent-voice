@@ -626,6 +626,12 @@
 		inset: 0;
 		width: 33%;
 		background: var(--signal);
-		animation: barber 1.2s linear infinite;
+		transform: translateX(100%);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.indeterminate::after {
+			animation: barber 1.4s linear infinite;
+		}
 	}
 }

@@ -274,6 +274,7 @@ function parseVoiceSummary(value: unknown): VoiceSummary {
 	const endpoint = '/v1/voices';
 	const record = requireRecord(value, endpoint);
 	const source = literal<VoiceSource>(record, 'source', ['cloned', 'designed'], 'cloned');
+	const finishing = asRecord(record.finishing);
 	return {
 		id: requireString(record, 'voice_id', endpoint),
 		name: requireString(record, 'name', endpoint),
@@ -290,6 +291,11 @@ function parseVoiceSummary(value: unknown): VoiceSummary {
 		designInstruct: stringField(record, 'design_instruct') ?? '',
 		consentRecordedAt: nullableNumber(record, 'consent_recorded_at'),
 		hasPreview: boolField(record, 'has_preview'),
+		finishing: {
+			bass_db: finishing ? (numberField(finishing, 'bass_db') ?? 0) : 0,
+			treble_db: finishing ? (numberField(finishing, 'treble_db') ?? 0) : 0,
+			compression: finishing ? boolField(finishing, 'compression') : false
+		},
 		engineSupport: asArray(record.engine_support).map(parseVoiceEngineSupport)
 	};
 }
@@ -875,6 +881,7 @@ function parseBeat(value: unknown): Beat {
 	const speech = parseSavedSpeech(value);
 	return {
 		text: speech.text,
+		chapter_title: stringField(record, 'chapter_title'),
 		voice: speech.voice,
 		speaker: speech.speaker,
 		engine: speech.engine,
@@ -922,6 +929,7 @@ export function parseSavedScript(value: unknown): SavedScript {
 			engine: stringField(batch, 'engine'),
 			quality: literal(batch, 'quality', QUALITY_TIERS, 'high'),
 			format: literal(batch, 'format', AUDIO_FORMATS, 'wav'),
+			audiobook_title: stringField(batch, 'audiobook_title'),
 			export_srt: batch.export_srt !== false,
 			pronunciations: recordOfStrings(batch, 'pronunciations'),
 			markup: batch.markup !== false,
@@ -938,6 +946,7 @@ export function parseBatchResult(value: unknown) {
 	return {
 		historyId: requireString(record, 'history_id', endpoint),
 		hasSubtitles: stringField(record, 'srt_path') !== null,
+		hasAudiobook: stringField(record, 'audiobook_path') !== null,
 		beats: asArray(record.beats).map((value) => {
 			const beat = requireRecord(value, endpoint);
 			return {
@@ -967,6 +976,7 @@ export function parseDubProject(value: unknown) {
 	const endpoint = '/v1/dubs';
 	const record = requireRecord(value, endpoint);
 	const result = asRecord(record.result);
+	const options = asRecord(record.render_options);
 	const segments = asArray(record.segments).map(parseSegment);
 	const translations = stringArray(record, 'translations');
 	if (translations.length !== segments.length)
@@ -978,8 +988,22 @@ export function parseDubProject(value: unknown) {
 		translations,
 		revision: requireNumber(record, 'revision', endpoint),
 		canClone: boolField(record, 'speaker_reference_available'),
+		renderOptions: options
+			? {
+					voice: stringField(options, 'voice'),
+					speaker: stringField(options, 'speaker'),
+					engine: stringField(options, 'engine'),
+					model: stringField(options, 'model'),
+					cloneSource: boolField(options, 'auto_clone_source'),
+					keepBed: options.keep_original_bed !== false,
+					burn: boolField(options, 'burn_subtitles')
+				}
+			: null,
 		result: result
 			? {
+					reviewAudio: boolField(result, 'review_audio'),
+					revision: numberField(result, 'revision'),
+					path: stringField(result, 'file_path') ?? '',
 					hasSubtitles: stringField(result, 'srt_path') !== null,
 					cached: numberField(result, 'cached_segments') ?? 0,
 					overflows: asArray(result.overflow_warnings).map((value) => {

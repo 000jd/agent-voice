@@ -3,6 +3,7 @@
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
+	import Repeat2 from '@lucide/svelte/icons/repeat-2';
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import X from '@lucide/svelte/icons/x';
 	import PlayerChapters from '#lib/components/shell/player-chapters.svelte';
@@ -12,6 +13,18 @@
 
 	const player = getPlayer();
 	const rates = ['0.75', '1', '1.25', '1.5', '2'];
+	const loopBoundaries = ['start', 'end'] as const;
+
+	function editLoop(input: HTMLInputElement, boundary: 'start' | 'end'): void {
+		const range = player.loop;
+		if (!range) return;
+		const next = input.valueAsNumber;
+		player.setLoopRange(
+			boundary === 'start' ? next : range.start,
+			boundary === 'end' ? next : range.end
+		);
+		input.value = (player.loop ?? range)[boundary].toFixed(2);
+	}
 </script>
 
 {#if player.clip}
@@ -50,18 +63,55 @@
 				<span data-testid="player-time" class="metric text-[11px] text-player-muted">
 					{formatClock(player.currentTime)} / {formatClock(player.duration)}
 				</span>
-				<span class="metric hidden truncate text-[11px] text-player-muted lg:block">
-					{player.clip.modelAlias}
-				</span>
+				<div class="flex min-w-0 items-center gap-2">
+					<span class="metric hidden truncate text-[11px] text-player-muted lg:block">
+						{player.clip.modelAlias}
+					</span>
+					<button
+						type="button"
+						class={`btn btn-icon size-6 shrink-0 ${player.loop ? 'border-highlight bg-highlight text-on-highlight' : 'btn-ghost'}`}
+						aria-label="Loop selection"
+						aria-pressed={player.loop !== null}
+						title="Loop selection"
+						disabled={player.loading || player.duration <= 0}
+						onclick={() => player.toggleLoop()}
+					>
+						<Repeat2 class="size-3.5" aria-hidden="true" />
+					</button>
+				</div>
 			</div>
 			<Waveform
 				peaks={player.peaks}
 				progress={player.progress}
+				playing={player.playing}
 				currentTime={player.currentTime}
 				duration={player.duration}
+				loop={player.loop}
+				onSelect={player.loop
+					? (start: number, end: number) => player.setLoopRange(start, end)
+					: undefined}
 				markers={player.clip.chapters?.chapters.map((chapter) => chapter.time_sec)}
 				onSeek={(ratio: number) => player.seek(ratio)}
 			/>
+			{#if player.loop}
+				<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-player-muted">
+					{#each loopBoundaries as boundary (boundary)}
+						<label class="flex items-center gap-1">
+							{boundary === 'start' ? 'Loop start' : 'Loop end'}
+							<input
+								class="input metric h-7 w-[76px] border-player-rule bg-player text-player-ink"
+								type="number"
+								min="0"
+								max={player.duration.toFixed(2)}
+								step="0.01"
+								value={player.loop[boundary].toFixed(2)}
+								onchange={(event) => editLoop(event.currentTarget, boundary)}
+							/> s
+						</label>
+					{/each}
+					<span>Drag to change the loop.</span>
+				</div>
+			{/if}
 			{#if player.error}
 				<p class="truncate text-[11px] text-danger" aria-live="polite">{player.error}</p>
 			{/if}

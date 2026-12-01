@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .schemas import AgentVoiceError, ErrorCode
+from .schemas import AgentVoiceError, Chapter, ErrorCode, VoiceFinishing
 
 SAMPLE_RATE = 24_000
 
@@ -266,6 +266,62 @@ def chunk_text(text: str, *, max_chars: int = 400) -> list[Chunk]:
 # ---------------------------------------------------------------------------
 # Format conversion / normalisation
 # ---------------------------------------------------------------------------
+
+
+def apply_voice_finishing(source: Path, destination: Path, preset: VoiceFinishing) -> Path:
+    _require_ffmpeg()
+    filters = [f"bass=f=120:g={preset.bass_db}", f"treble=f=4600:g={preset.treble_db}"]
+    if preset.compression:
+        filters.append("acompressor=threshold=0.125:ratio=3:attack=12:release=140")
+    filters.append("asoftclip=type=hard:threshold=0.95")
+    result = _run([
+        "ffmpeg", "-nostdin", "-y", "-i", str(source), "-af", ",".join(filters),
+        "-c:a", "pcm_s16le", str(destination),
+    ])
+    if result.returncode:
+        raise AgentVoiceError(
+            ErrorCode.INTERNAL_ERROR,
+            f"voice finishing failed: {_ffmpeg_error_tail(result.stderr)}",
+            "Check that FFmpeg provides bass, treble, acompressor and asoftclip.",
+        )
+    return destination
+
+
+def export_audiobook(
+    source: Path, output: Path, *, title: str, chapters: list[Chapter], duration: float
+) -> Path:
+    """Encode one chaptered AAC book using FFmpeg's MP4 audiobook container."""
+    _require_ffmpeg()
+
+    def escape(value: str) -> str:
+        single_line = " ".join(value.splitlines())
+        return re.sub(r"([\\=;#])", r"\\\1", single_line)
+
+    metadata = source.with_name("audiobook.ffmeta")
+    lines = [";FFMETADATA1", f"title={escape(title)}"]
+    boundaries = [round(chapter.time_sec * 1000) for chapter in chapters] + [round(duration * 1000)]
+    for index, chapter in enumerate(chapters):
+        lines.extend((
+            "[CHAPTER]", "TIMEBASE=1/1000", f"START={boundaries[index]}",
+            f"END={boundaries[index + 1]}", f"title={escape(chapter.title)}",
+        ))
+    metadata.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    encoded = source.with_name("audiobook.m4b")
+    result = _run([
+        "ffmpeg", "-nostdin", "-y", "-i", str(source), "-f", "ffmetadata", "-i", str(metadata),
+        "-map", "0:a:0", "-map_metadata", "1", "-map_chapters", "1", "-c:a", "aac",
+        "-b:a", "96k", "-movflags", "+faststart", "-f", "ipod", str(encoded),
+    ], timeout=900)
+    if result.returncode:
+        raise AgentVoiceError(
+            ErrorCode.INTERNAL_ERROR,
+            f"audiobook export failed: {_ffmpeg_error_tail(result.stderr)}",
+            "Check that FFmpeg provides the AAC encoder and MP4 muxer.",
+        )
+    import shutil
+
+    shutil.copyfile(encoded, output)
+    return output
 
 
 def convert_audio(

@@ -48,12 +48,13 @@ from ..audio_utils import (
     CROSSFADE_MS,
     SAMPLE_RATE,
     apply_gain_file,
+    apply_voice_finishing,
     convert_audio,
     crossfade_stitch,
     silence,
 )
 from ..markup import MAX_SPEED, MIN_SPEED, MarkupScript, parse_markup
-from ..schemas import AgentVoiceError, ErrorCode, SynthesisResult
+from ..schemas import AgentVoiceError, ErrorCode, SynthesisResult, VoiceFinishing
 from ..security import resolve_artifact_path
 from ..text_norm import lexicon_mapping, normalize_text
 
@@ -152,7 +153,7 @@ def plan_utterance(
     ctx: Any,
     script: MarkupScript,
     *,
-    target: ResolvedTarget,
+    voice_id: str | None,
     project: str | None = None,
     spell_identifiers: bool = False,
     overrides: dict[str, str] | None = None,
@@ -164,8 +165,7 @@ def plan_utterance(
     Args:
         ctx: Application context; supplies the scoped lexicon.
         script: The parsed utterance from :func:`agent_voice.markup.parse_markup`.
-        target: The already-resolved routing decision — its ``voice_id`` selects
-            the voice layer of the lexicon.
+        voice_id: The registered voice whose lexicon layer applies.
         project: Named scoped-lexicon project from the request, if any.
         spell_identifiers: Apply code normalization outside the lexicon spans.
         overrides: Per-call lexicon overrides.
@@ -179,7 +179,7 @@ def plan_utterance(
         mapping
         if mapping is not None
         else lexicon_mapping(
-            ctx, project=project, voice_id=target.voice_id, overrides=overrides
+            ctx, project=project, voice_id=voice_id, overrides=overrides
         )
     )
 
@@ -271,6 +271,7 @@ async def render_utterance(
     response_format: str = "wav",
     take: int | None = None,
     work_dir: Path | None = None,
+    finishing: VoiceFinishing | None = None,
 ) -> SynthesisResult:
     """Synthesize, gain, stitch and convert one planned utterance (S5 + S6).
 
@@ -280,6 +281,8 @@ async def render_utterance(
     """
     settings = ctx.settings
     started = time.monotonic()
+    if finishing is None and target.voice_id is not None:
+        finishing = ctx.voices.get(target.voice_id).finishing
     own_work_dir = work_dir is None
     work = (
         Path(work_dir)
@@ -361,6 +364,10 @@ async def render_utterance(
                 state.components, master, crossfade_ms=CROSSFADE_MS
             )
 
+        if finishing is not None and finishing.active:
+            master = apply_voice_finishing(master, work / "finished.wav", finishing)
+            state.component_keys.append(f"finishing:v1:{finishing.model_dump_json()}")
+
         artifact_id = _component_artifact_id(state.component_keys, response_format)
         final = resolve_artifact_path(
             artifact_id,
@@ -432,6 +439,7 @@ async def speak_utterance(
     work_dir: Path | None = None,
     script: MarkupScript | None = None,
     mapping: dict[str, str] | None = None,
+    finishing: VoiceFinishing | None = None,
 ) -> UtteranceOutcome:
     """Parse, resolve, normalize and render one utterance.
 
@@ -452,7 +460,7 @@ async def speak_utterance(
     plan = plan_utterance(
         ctx,
         script,
-        target=target,
+        voice_id=target.voice_id,
         project=project,
         spell_identifiers=spell_identifiers,
         overrides=overrides,
@@ -469,5 +477,6 @@ async def speak_utterance(
         response_format=response_format,
         take=take,
         work_dir=work_dir,
+        finishing=finishing,
     )
     return UtteranceOutcome(result=result, plan=plan)

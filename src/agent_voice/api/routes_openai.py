@@ -16,6 +16,7 @@ from ..schemas import (
     SpeakRequest,
     SpeechRequest,
     SynthesisResult,
+    VoiceFinishing,
 )
 from ..services.utterance_service import speak_utterance
 from .routing import ResolvedTarget, parse_model_selector, resolve_target
@@ -171,6 +172,7 @@ async def run_synthesis(
     spell_identifiers: bool = False,
     paragraph_gap_ms: int = 0,
     project: str | None = None,
+    finishing: VoiceFinishing | None = None,
 ) -> SynthesisResult:
     """Synthesise one utterance through the shared pipeline.
 
@@ -223,6 +225,7 @@ async def run_synthesis(
         speed=speed,
         response_format=response_format,
         take=take,
+        finishing=finishing,
     )
     return outcome.result
 

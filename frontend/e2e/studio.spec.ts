@@ -2,6 +2,126 @@ import { expect, test } from '@playwright/test';
 
 import { wavBuffer } from './fixtures.js';
 
+test('a waveform selection loops between editable time boundaries', async ({ page }) => {
+	await page.goto('/ui/speak');
+	await page.getByRole('button', { name: /^Ryan/ }).first().click();
+	await page.locator('#script-text').fill('Listen to the rhythm of the line. '.repeat(8));
+	await page.getByRole('button', { name: 'Generate speech' }).click();
+	const player = page.getByRole('region', { name: 'Player' });
+	await player.getByRole('button', { name: 'Pause audio' }).click();
+	const loop = player.getByRole('button', { name: 'Loop selection' });
+	await loop.click();
+	const waveform = player.getByRole('slider', { name: 'Seek audio' });
+	const bounds = await waveform.boundingBox();
+	if (!bounds) throw new Error('The waveform is not visible.');
+	const y = bounds.y + bounds.height / 2;
+	await page.mouse.move(bounds.x + bounds.width * 0.6, y);
+	await page.mouse.down();
+	await page.mouse.move(bounds.x + bounds.width * 0.2, y, { steps: 4 });
+	await page.mouse.up();
+	const start = player.getByRole('spinbutton', { name: /Loop start/ });
+	const end = player.getByRole('spinbutton', { name: /Loop end/ });
+	expect(Number(await start.inputValue())).toBeGreaterThan(2);
+	await start.fill('1.25');
+	await start.press('Tab');
+	await end.fill('2.25');
+	await end.press('Tab');
+	await expect(waveform).toHaveAttribute('aria-valuenow', '125');
+	await player.getByRole('button', { name: 'Play audio' }).click();
+	const position = async () => Number(await waveform.getAttribute('aria-valuenow'));
+	await expect.poll(position, { intervals: [50, 50, 75] }).toBeGreaterThan(190);
+	await expect.poll(position, { intervals: [50, 50, 75] }).toBeLessThan(190);
+	await loop.click();
+	await expect(loop).toHaveAttribute('aria-pressed', 'false');
+	await expect(start).toBeHidden();
+});
+
+test('auditions selected text and saves its spelling to the current project', async ({ page }) => {
+	await page.goto('/ui/speak');
+	await page.getByRole('button', { name: /^Ryan/ }).first().click();
+	await page.getByText('Advanced', { exact: true }).click();
+	const project = `qa_pronunciation_${Date.now()}`;
+	await page.getByLabel('Lexicon project').fill(project);
+	const script = page.getByRole('textbox', { name: 'Speech text' });
+	await script.fill('Kubectl is installed.');
+	await script.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(0, 7));
+	const preview = page.getByRole('button', { name: 'Pronunciation', exact: true });
+	await preview.click();
+	const dialog = page.getByRole('dialog', { name: 'Pronunciation preview' });
+	await expect(dialog.getByLabel('Script term')).toHaveValue('Kubectl');
+	await expect(dialog.getByLabel('Save rule for')).toHaveValue('project');
+	const spelling = 'cube control from the command line';
+	await dialog.getByLabel('Say instead').fill(spelling);
+	const audition = page.waitForResponse(
+		(response) => new URL(response.url()).pathname === '/v1/agent/speak'
+	);
+	await dialog.getByRole('button', { name: 'Audition', exact: true }).click();
+	const response = await audition;
+	expect(response.ok()).toBe(true);
+	expect(response.request().postDataJSON()).toMatchObject({
+		text: 'Kubectl',
+		project,
+		pronunciations: { Kubectl: spelling }
+	});
+	await expect(page.getByTestId('player-title')).toContainText('Pronunciation · Kubectl');
+	await dialog.getByRole('button', { name: 'Save rule' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(preview).toBeFocused();
+	await preview.click();
+	await expect(dialog.getByText(`Saved spelling: ${spelling}`)).toBeVisible();
+});
+
+test('speech and playback motion follow active work and reduced motion', async ({ page }) => {
+	// Hold the first running status even when mock synthesis completes quickly.
+	let holdRender = true;
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.route('**/v1/events', (route) => route.abort());
+	await page.route(/\/v1\/jobs\/[^/]+$/, async (route) => {
+		if (!holdRender) {
+			await route.continue();
+			return;
+		}
+		await route.fulfill({
+			json: {
+				job_id: new URL(route.request().url()).pathname.split('/').at(-1),
+				status: 'running',
+				progress: 0.01,
+				message: 'generating speech'
+			}
+		});
+	});
+	await page.goto('/ui/speak');
+	await page.getByRole('button', { name: /^Ryan/ }).first().click();
+	await page.locator('#script-text').fill('The meter moves as the last take plays. '.repeat(8));
+	await page.getByRole('button', { name: 'Generate speech' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'generating speech' })).toBeVisible();
+	const progress = page.getByRole('progressbar', { name: 'Speech render progress' });
+	const sweep = () =>
+		progress.evaluate((element) => getComputedStyle(element, '::after').animationName);
+	await expect.poll(sweep).toBe('barber');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await expect.poll(sweep).toBe('none');
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+	holdRender = false;
+	await expect(progress).toBeHidden();
+	const player = page.getByRole('region', { name: 'Player' });
+	const waveform = player.getByRole('slider', { name: 'Seek audio' });
+	const barsAreMoving = () =>
+		waveform
+			.locator('rect')
+			.evaluateAll((bars) =>
+				bars.some((bar) => getComputedStyle(bar).animationName.includes('waveform-beat'))
+			);
+	await expect.poll(barsAreMoving).toBe(true);
+	await player.getByRole('button', { name: 'Pause audio' }).click();
+	await expect.poll(barsAreMoving).toBe(false);
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await player.getByRole('button', { name: 'Play audio' }).click();
+	await expect(player.getByRole('button', { name: 'Pause audio' })).toBeVisible();
+	await expect.poll(barsAreMoving).toBe(false);
+});
+
 test('live Studio flow: speak, clone, transcription and library', async ({ page }) => {
 	await page.goto('/ui/speak');
 	await expect(page.getByText('Connected').first()).toBeVisible();

@@ -91,3 +91,22 @@ test('turns a 401 into a clear daemon-key message', async () => {
 	expect(player.error).toContain('daemon API key');
 	expect(player.loading).toBe(false);
 });
+
+test('repeats a selected range through the end of a clip and clears it on clip changes', async () => {
+	const { deps: playerDeps, audio } = deps();
+	const player = createPlayer(playerDeps);
+	await player.play(makeClip());
+	audio.emit('loadedmetadata');
+	expect(player.setLoopRange(2, 2.1)).toBe(false);
+	expect(player.setLoopRange(2, audio.duration)).toBe(true);
+	expect(audio.currentTime).toBe(2);
+	audio.currentTime = audio.duration;
+	audio.pause();
+	audio.emit('ended');
+	expect(audio.currentTime).toBe(2);
+	expect(audio.paused).toBe(false);
+
+	await player.play(makeClip({ id: 'clip-2' }));
+	expect(player.loop).toBeNull();
+	player.close();
+});

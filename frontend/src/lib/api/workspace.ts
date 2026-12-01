@@ -116,6 +116,6 @@ export async function startDub(body: DubRequest) {
 	);
 }
 
-export function dubMediaPath(id: string, kind: 'source' | 'mp4' | 'srt' | 'vtt') {
+export function dubMediaPath(id: string, kind: 'source' | 'wav' | 'mp4' | 'srt' | 'vtt') {
 	return `/v1/dubs/${encodeURIComponent(id)}/media/${kind}`;
 }

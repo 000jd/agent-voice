@@ -5,11 +5,12 @@
 	import { describeApiError, requestBlob } from '#lib/api/client.js';
 	import { parseBatchResult } from '#lib/api/guards.js';
 	import { getHistoryItem } from '#lib/api/history.js';
-	import { cancelJob, isTerminal, waitForJob } from '#lib/api/jobs.js';
+	import { cancelJob, getJob, isTerminal, waitForJob } from '#lib/api/jobs.js';
 	import { getServerInfo } from '#lib/api/settings.js';
+	import { synthesize } from '#lib/api/speak.js';
 	import type { ApiErrorPayload, Job, VoiceTarget } from '#lib/api/types.js';
 	import { startBatch, type BatchRequest, type Beat } from '#lib/api/workspace.js';
-	import { clipFromHistory } from '#lib/clips.js';
+	import { clipFromHistory, clipFromSynthesis } from '#lib/clips.js';
 	import ErrorNotice from '#lib/components/common/error-notice.svelte';
 	import RenderJob from '#lib/components/common/render-job.svelte';
 	import VoiceChoice from '#lib/components/common/voice-choice.svelte';
@@ -22,6 +23,7 @@
 
 	const player = getPlayer();
 	let importOpen = $state(false);
+	let importMarkdown = $state(false);
 	let importText = $state('');
 	let limit = $state(200);
 	let textLimit = $state(20_000);
@@ -31,6 +33,11 @@
 	let busy = $state(false);
 	let result = $state<ReturnType<typeof parseBatchResult> | null>(null);
 	let rendered = $state('');
+	let reviewIndex = $state<number | null>(null);
+	let candidate = $state(1);
+	let heard = $state<number | null>(null);
+	let heardLine = $state('');
+	let auditioning = $state(false);
 	const rowsPerPage = 12;
 	const lineCount = $derived(scripts.batch.beats.length);
 	const firstLine = $derived(
@@ -86,6 +93,108 @@
 		importText = '';
 		importOpen = false;
 		error = null;
+	}
+
+	function importChapters(): void {
+		const chapters: { title: string; lines: string[] }[] = [];
+		let chapter = { title: 'Chapter 1', lines: [] as string[] };
+		for (const line of importText.split(/\r?\n/)) {
+			const heading = /^#{1,6}[ \t]+(.+)$/.exec(line);
+			if (!heading) {
+				chapter.lines.push(line);
+				continue;
+			}
+			if (chapter.lines.join('\n').trim()) chapters.push(chapter);
+			chapter = {
+				title: (heading[1] ?? '')
+					.replace(/[ \t]+#+\s*$/, '')
+					.trim()
+					.slice(0, 120),
+				lines: []
+			};
+		}
+		if (chapter.lines.join('\n').trim()) chapters.push(chapter);
+		const beats = chapters.flatMap(({ title, lines }) => {
+			let text = lines.join('\n').trim();
+			const pieces: Beat[] = [];
+			while (text.length > textLimit) {
+				const window = text.slice(0, textLimit + 1);
+				const boundary = window.search(/\s\S*$/);
+				const cut = boundary > textLimit / 2 ? boundary : textLimit;
+				pieces.push(newBeat(text.slice(0, cut).trim()));
+				text = text.slice(cut).trimStart();
+			}
+			if (text) pieces.push(newBeat(text));
+			if (pieces[0]) pieces[0].chapter_title = title || 'Chapter';
+			return pieces;
+		});
+		if (!beats.length || beats.length + lineCount > limit) {
+			notice(`Import a manuscript with room for up to ${limit - lineCount} more lines.`);
+			return;
+		}
+		page = Math.floor(lineCount / rowsPerPage);
+		scripts.batch.beats.push(...beats);
+		scripts.batch.audiobook_title ??= scripts.title.trim() || 'Untitled audiobook';
+		importText = '';
+		importOpen = false;
+		error = null;
+	}
+
+	function review(index: number, beat: Beat): void {
+		reviewIndex = reviewIndex === index ? null : index;
+		candidate = beat.take ?? 1;
+		heard = null;
+		heardLine = '';
+	}
+
+	async function audition(index: number): Promise<void> {
+		const batch = request();
+		const beat = batch.beats[index];
+		if (!beat?.text || auditioning) return;
+		auditioning = true;
+		heard = null;
+		error = null;
+		const take = candidate;
+		try {
+			const result = await synthesize({
+				...buildSpeakRequest(beat.text, speak.config),
+				voice: beat.voice || batch.default_voice || null,
+				speaker: beat.speaker ?? null,
+				engine: beat.engine || batch.engine || null,
+				model: beat.model ?? null,
+				instruct: beat.instruct ?? '',
+				language: beat.language ?? 'Auto',
+				quality: beat.quality ?? batch.quality ?? 'high',
+				speed: beat.speed ?? 1,
+				markup: beat.markup ?? batch.markup ?? true,
+				spell_identifiers: beat.spell_identifiers ?? batch.spell_identifiers ?? false,
+				paragraph_gap_ms: beat.paragraph_gap_ms ?? batch.paragraph_gap_ms ?? 0,
+				project: batch.project,
+				pronunciations: batch.pronunciations ?? undefined,
+				format: 'wav',
+				seed: null,
+				take
+			});
+			const clip = clipFromSynthesis(result, `Line ${index + 1} · Take ${take}`);
+			if (player.clip?.id === clip.id) player.seekSeconds(0);
+			await player.play(clip);
+			if (player.error) throw new Error(player.error);
+			heard = take;
+			heardLine = JSON.stringify(beat);
+		} catch (failure) {
+			error = describeApiError(failure);
+		} finally {
+			auditioning = false;
+		}
+	}
+
+	function approve(index: number): void {
+		const current = scripts.batch.beats[index];
+		const auditioned = request().beats[index];
+		if (current && auditioned && heard === candidate && heardLine === JSON.stringify(auditioned)) {
+			Object.assign(current, { ...auditioned, take: candidate });
+			reviewIndex = null;
+		}
 	}
 
 	async function readFile(file?: File): Promise<void> {
@@ -155,14 +264,33 @@
 			const beat = scripts.batch.beats[retry];
 			beat.take = (beat.take ?? speak.config.take ?? 1) + 1;
 		}
-		const payload = request();
-		rendered = JSON.stringify(payload);
-		result = null;
 		busy = true;
 		error = null;
 		job = null;
 		try {
+			if (scripts.batch.audiobook_title !== null && scripts.batch.audiobook_title !== undefined) {
+				if (!scripts.batch.audiobook_title.trim()) {
+					notice('Enter an audiobook title.');
+					return;
+				}
+				if (!scripts.active) await scripts.create();
+				if (!scripts.active || !(await scripts.flush())) return;
+			}
+			const payload = request();
+			rendered = JSON.stringify(payload);
+			result = null;
+			const book = payload.audiobook_title && scripts.active;
+			const key = book ? `agent-voice-book:${book.id}:${book.revision}` : null;
+			const previous = key && sessionStorage.getItem(key);
+			if (previous) {
+				const existing = await getJob(previous).catch(() => null);
+				if (existing && (existing.status === 'succeeded' || !isTerminal(existing))) {
+					await monitor(existing.jobId, rendered);
+					return;
+				}
+			}
 			const started = await startBatch(payload);
+			if (key) sessionStorage.setItem(key, started.jobId);
 			await monitor(started.jobId, rendered);
 		} catch (failure) {
 			error = describeApiError(failure);
@@ -214,6 +342,16 @@
 			error = describeApiError(failure);
 		}
 	}
+
+	async function downloadBook(): Promise<void> {
+		if (!result) return;
+		try {
+			const blob = await requestBlob(`/v1/history/${result.historyId}/audiobook`);
+			downloadBlob(`${sanitizeFilename(scripts.batch.audiobook_title || scripts.title)}.m4b`, blob);
+		} catch (failure) {
+			error = describeApiError(failure);
+		}
+	}
 </script>
 
 <section aria-label="Batch narration" class="min-w-0">
@@ -240,30 +378,70 @@
 				type="button"
 				class="btn"
 				disabled={busy || scripts.busy || lineCount >= limit}
-				aria-expanded={importOpen}
-				onclick={() => (importOpen = !importOpen)}>Import lines</button
+				aria-expanded={importOpen && !importMarkdown}
+				onclick={() => {
+					importOpen = !importOpen || importMarkdown;
+					importMarkdown = false;
+				}}>Import lines</button
+			>
+			<button
+				type="button"
+				class="btn"
+				disabled={busy || scripts.busy || lineCount >= limit}
+				aria-expanded={importOpen && importMarkdown}
+				onclick={() => {
+					importOpen = !importOpen || !importMarkdown;
+					importMarkdown = true;
+				}}>Import Markdown chapters</button
 			>
 		</div>
 		{#if importOpen}
 			<div class="card space-y-2 p-3">
-				<label class="field-label" for="batch-import">One line per beat</label>
+				<label class="field-label" for="batch-import"
+					>{importMarkdown ? 'Markdown manuscript' : 'One line per beat'}</label
+				>
 				<textarea
 					class="textarea min-h-24"
 					id="batch-import"
 					bind:value={importText}
-					placeholder="Paste a script with one spoken line per row"></textarea>
+					placeholder={importMarkdown
+						? '# Chapter 1\nPaste the manuscript here.'
+						: 'Paste a script with one spoken line per row'}></textarea>
 				<div class="flex flex-wrap items-center gap-2">
 					<label class="btn relative focus-within:outline-2 focus-within:outline-signal">
 						Choose text file
 						<input
 							class="sr-only"
 							type="file"
-							accept=".txt,text/plain"
+							accept={importMarkdown
+								? '.md,.markdown,.txt,text/markdown,text/plain'
+								: '.txt,text/plain'}
 							onchange={(event) => void readFile(event.currentTarget.files?.[0])}
 						/>
 					</label>
-					<button type="button" class="btn btn-primary" onclick={importLines}>Append lines</button>
+					<button
+						type="button"
+						class="btn btn-primary"
+						onclick={importMarkdown ? importChapters : importLines}
+						>{importMarkdown ? 'Append chapters' : 'Append lines'}</button
+					>
 				</div>
+			</div>
+		{/if}
+		{#if scripts.batch.audiobook_title != null}
+			<div class="card flex flex-wrap items-end gap-3 p-3">
+				<label class="min-w-0 flex-1 space-y-1"
+					><span class="field-label">Audiobook title</span>
+					<input
+						class="input"
+						maxlength="120"
+						bind:value={scripts.batch.audiobook_title}
+						disabled={busy}
+					/>
+				</label>
+				<span class="metric chip"
+					>{scripts.batch.beats.filter((line) => line.chapter_title).length} chapter markers</span
+				>
 			</div>
 		{/if}
 		{#if !lineCount}
@@ -273,13 +451,24 @@
 				{#each visible as { beat, index } (index)}
 					<li class="card space-y-2 p-3">
 						<div class="flex items-center justify-between gap-2">
-							<label class="field-label metric" for={`batch-line-${index}`}>Line {index + 1}</label>
+							<div class="flex min-w-0 flex-wrap items-center gap-2">
+								<label class="field-label metric" for={`batch-line-${index}`}
+									>Line {index + 1}</label
+								>
+								{#if beat.chapter_title}<span class="chip chip-signal">{beat.chapter_title}</span
+									>{/if}
+								{#if beat.take != null}<span class="chip metric">Take {beat.take} selected</span
+									>{/if}
+							</div>
 							<button
 								type="button"
 								class="btn btn-icon btn-ghost"
 								aria-label={`Remove line ${index + 1}`}
-								disabled={busy || scripts.busy}
-								onclick={() => scripts.batch.beats.splice(index, 1)}
+								disabled={busy || scripts.busy || auditioning}
+								onclick={() => {
+									reviewIndex = null;
+									scripts.batch.beats.splice(index, 1);
+								}}
 							>
 								<Trash2 class="size-4" aria-hidden="true" />
 							</button>
@@ -288,6 +477,7 @@
 							id={`batch-line-${index}`}
 							class="textarea min-h-16"
 							bind:value={beat.text}
+							oninput={() => (beat.take = null)}
 							maxlength={textLimit}
 							disabled={busy || scripts.busy}></textarea>
 						<div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem]">
@@ -298,6 +488,7 @@
 								disabled={busy || scripts.busy}
 								onchange={(target: VoiceTarget) => {
 									Object.assign(beat, target);
+									beat.take = null;
 								}}
 							/>
 							<label class="block space-y-1">
@@ -317,6 +508,46 @@
 										))}
 								/>
 							</label>
+						</div>
+						<div class="flex flex-wrap items-center gap-2">
+							<button
+								type="button"
+								class="btn btn-sm"
+								aria-expanded={reviewIndex === index}
+								disabled={!beat.text.trim() || busy || auditioning}
+								onclick={() => review(index, beat)}
+								>Compare takes<span class="sr-only"> for line {index + 1}</span></button
+							>
+							{#if reviewIndex === index}
+								<button
+									type="button"
+									class="btn btn-sm"
+									disabled={auditioning || busy}
+									onclick={() => void audition(index)}
+									>{auditioning ? 'Preparing take…' : `Listen to take ${candidate}`}</button
+								>
+								<button
+									type="button"
+									class="btn btn-sm btn-ghost"
+									disabled={auditioning || busy || candidate <= 1}
+									onclick={() => (candidate -= 1)}>Previous take</button
+								>
+								<button
+									type="button"
+									class="btn btn-sm btn-ghost"
+									disabled={auditioning || busy}
+									onclick={() => (candidate += 1)}>Next take</button
+								>
+								<button
+									type="button"
+									class="btn btn-sm btn-primary"
+									disabled={auditioning ||
+										busy ||
+										heard !== candidate ||
+										heardLine !== JSON.stringify(request().beats[index])}
+									onclick={() => approve(index)}>Approve take {candidate}</button
+								>
+							{/if}
 						</div>
 						{#if matchingResult && result?.beats[index]}
 							<div class="flex flex-wrap items-center gap-2">
@@ -377,9 +608,17 @@
 					type="button"
 					class="btn btn-primary"
 					disabled={busy || scripts.busy || (job !== null && !isTerminal(job))}
-					onclick={() => void render()}>Render batch</button
+					onclick={() => void render()}
+					>{scripts.batch.audiobook_title != null
+						? 'Render or resume audiobook'
+						: 'Render batch'}</button
 				>
 				{#if result}
+					{#if result.hasAudiobook}<button
+							type="button"
+							class="btn"
+							onclick={() => void downloadBook()}>Download M4B</button
+						>{/if}
 					<button type="button" class="btn" onclick={() => void play()}>Play batch</button>
 					{#if result.hasSubtitles}
 						<button type="button" class="btn" onclick={() => void subtitles('srt')}

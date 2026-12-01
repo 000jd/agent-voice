@@ -24,7 +24,8 @@ export function toWireSpeak(request: SpeakRequest): WireSpeak {
 		markup: request.markup,
 		spell_identifiers: request.spell_identifiers,
 		paragraph_gap_ms: request.paragraph_gap_ms,
-		project: request.project ?? null
+		project: request.project ?? null,
+		...(request.pronunciations ? { pronunciations: request.pronunciations } : {})
 	};
 }
 

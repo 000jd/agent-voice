@@ -80,6 +80,7 @@ class HistoryStore:
         rerenderable: bool = False,
         error: Any = None,
         request: dict[str, Any] | None = None,
+        chapter_list: ChapterList | None = None,
     ) -> HistoryItem:
         item = HistoryItem(
             id=uuid.uuid4().hex[:16],
@@ -102,6 +103,7 @@ class HistoryStore:
             capture_id=capture_id,
             rerenderable=rerenderable,
             error=error,
+            chapter_list=chapter_list or ChapterList(),
         )
         self._write(item, request or {})
         self.prune()

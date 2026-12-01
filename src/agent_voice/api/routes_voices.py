@@ -23,6 +23,7 @@ from ..schemas import (
     PresetVoice,
     PreviewRequest,
     VoiceDetail,
+    VoiceFinishing,
     VoiceListResponse,
     VoiceMetadata,
     VoicePatchRequest,
@@ -190,7 +191,8 @@ async def get_voice(voice_id: str, request: Request):
 async def patch_voice(voice_id: str, payload: VoicePatchRequest, request: Request):
     ctx = request.app.state.ctx
     metadata = ctx.voices.update(
-        voice_id, name=payload.name, notes=payload.notes, language=payload.language
+        voice_id, name=payload.name, notes=payload.notes, language=payload.language,
+        finishing=payload.finishing,
     )
     return metadata.model_dump(mode="json")
 
@@ -339,6 +341,7 @@ async def _preview(
     speaker: str | None,
     engine: str | None,
     model: str | None,
+    finishing: VoiceFinishing | None = None,
 ) -> VoicePreviewResult:
     from .routes_openai import run_synthesis
 
@@ -355,6 +358,7 @@ async def _preview(
         speed=1.0,
         speaker=speaker,
         markup=False,
+        finishing=finishing,
     )
     return VoicePreviewResult(
         artifact_id=result.artifact_id,
@@ -379,6 +383,7 @@ async def preview_voice(voice_id: str, payload: PreviewRequest, request: Request
         speaker=None,
         engine=payload.engine,
         model=payload.model,
+        finishing=payload.finishing,
     )
 
 
