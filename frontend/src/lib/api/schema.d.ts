@@ -647,6 +647,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/history/{entry_id}/audiobook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Script Audiobook */
+        get: operations["script_audiobook_v1_history__entry_id__audiobook_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/history/{entry_id}/chapters": {
         parameters: {
             query?: never;
@@ -1191,6 +1208,8 @@ export interface components {
         };
         /** BeatSpec */
         BeatSpec: {
+            /** Chapter Title */
+            chapter_title?: string | null;
             /** Engine */
             engine?: string | null;
             /**
@@ -1655,6 +1674,7 @@ export interface components {
             dub_id: string;
             /** Duration Sec */
             duration_sec: number;
+            render_options?: components["schemas"]["DubRenderOptions"] | null;
             result?: components["schemas"]["DubRenderResult"] | null;
             /**
              * Revision
@@ -1688,6 +1708,55 @@ export interface components {
             duration_sec: number;
             /** Title */
             title: string;
+        };
+        /** DubRenderOptions */
+        DubRenderOptions: {
+            /**
+             * Auto Clone Source
+             * @default false
+             */
+            auto_clone_source: boolean;
+            /**
+             * Bed Duck Db
+             * @default -18
+             */
+            bed_duck_db: number;
+            /**
+             * Burn Subtitles
+             * @default false
+             */
+            burn_subtitles: boolean;
+            /** Engine */
+            engine?: string | null;
+            /**
+             * Export Srt
+             * @default true
+             */
+            export_srt: boolean;
+            /**
+             * Keep Original Bed
+             * @default true
+             */
+            keep_original_bed: boolean;
+            /**
+             * Max Atempo
+             * @default 1.35
+             */
+            max_atempo: number;
+            /** Model */
+            model?: string | null;
+            /** Project */
+            project?: string | null;
+            /**
+             * Quality
+             * @default high
+             * @enum {string}
+             */
+            quality: "high" | "fast";
+            /** Speaker */
+            speaker?: string | null;
+            /** Voice */
+            voice?: string | null;
         };
         /** DubRenderRequest */
         DubRenderRequest: {
@@ -1735,6 +1804,8 @@ export interface components {
              * @enum {string}
              */
             quality: "high" | "fast";
+            /** Revision */
+            revision?: number | null;
             /** Segments */
             segments: components["schemas"]["DubSegmentSpec"][];
             /** Speaker */
@@ -1777,6 +1848,13 @@ export interface components {
             model_alias: string;
             /** Overflow Warnings */
             overflow_warnings?: components["schemas"]["DubOverflow"][];
+            /**
+             * Review Audio
+             * @default false
+             */
+            review_audio: boolean;
+            /** Revision */
+            revision?: number | null;
             /** Segments Count */
             segments_count: number;
             /** Srt Path */
@@ -1944,6 +2022,7 @@ export interface components {
         PresetPreviewRequest: {
             /** Engine */
             engine: string;
+            finishing?: components["schemas"]["VoiceFinishing"] | null;
             /** Model */
             model: string;
             /** Speaker */
@@ -1979,6 +2058,7 @@ export interface components {
         PreviewRequest: {
             /** Engine */
             engine?: string | null;
+            finishing?: components["schemas"]["VoiceFinishing"] | null;
             /** Model */
             model?: string | null;
             /**
@@ -2093,6 +2173,8 @@ export interface components {
         };
         /** ScriptRequest */
         ScriptRequest: {
+            /** Audiobook Title */
+            audiobook_title?: string | null;
             /** Beats */
             beats: components["schemas"]["BeatSpec"][];
             /** Default Voice */
@@ -2533,6 +2615,24 @@ export interface components {
             /** Model Alias */
             model_alias: string;
         };
+        /** VoiceFinishing */
+        VoiceFinishing: {
+            /**
+             * Bass Db
+             * @default 0
+             */
+            bass_db: number;
+            /**
+             * Compression
+             * @default false
+             */
+            compression: boolean;
+            /**
+             * Treble Db
+             * @default 0
+             */
+            treble_db: number;
+        };
         /** VoiceListResponse */
         VoiceListResponse: {
             /** Voices */
@@ -2540,6 +2640,7 @@ export interface components {
         };
         /** VoicePatchRequest */
         VoicePatchRequest: {
+            finishing?: components["schemas"]["VoiceFinishing"] | null;
             /** Language */
             language?: string | null;
             /** Name */
@@ -2647,6 +2748,7 @@ export interface components {
             duration_sec: number;
             /** Engine Support */
             engine_support?: components["schemas"]["VoiceEngineSupport"][];
+            finishing?: components["schemas"]["VoiceFinishing"];
             /**
              * Has Preview
              * @default false
@@ -3645,7 +3747,7 @@ export interface operations {
             header?: never;
             path: {
                 dub_id: string;
-                format: "source" | "mp4" | "srt" | "vtt";
+                format: "source" | "wav" | "mp4" | "srt" | "vtt";
             };
             cookie?: never;
         };
@@ -3902,6 +4004,37 @@ export interface operations {
         };
     };
     delete_history_v1_history__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    script_audiobook_v1_history__entry_id__audiobook_get: {
         parameters: {
             query?: never;
             header?: never;

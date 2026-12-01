@@ -71,7 +71,7 @@ Python runtime stay headless and never require Node.
   understand them may ignore them. `transcribe` is additive in the same way: a TTS worker answers
   `BAD_REQUEST unknown method` and an ASR worker answers that to `synthesize`, so no framing
   change and no version bump were needed.
-- **24 MCP tools** (16 core), gated into a `core` and a `full` surface (`AGENT_VOICE_TOOLSET`).
+- **26 MCP tools** (18 core), gated into a `core` and a `full` surface (`AGENT_VOICE_TOOLSET`).
   The mutation tools that write and execute Python are hidden unless explicitly enabled.
   `transcribe`, `dub_prepare`, `dub_render` and `start_dub_job` are core, not full-only:
   speech in and dubbing are the feature, not an operator extra.

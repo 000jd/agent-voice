@@ -13,6 +13,7 @@
 		onpreview,
 		onuse,
 		onrename,
+		onfinishing,
 		onsample,
 		onretranscribe,
 		onexport,
@@ -24,6 +25,7 @@
 		onpreview: () => void;
 		onuse: () => void;
 		onrename: () => void;
+		onfinishing: () => void;
 		onsample: () => void;
 		onretranscribe: () => void;
 		onexport: () => void;
@@ -67,6 +69,14 @@
 					onclick={() => run(onrename)}
 				>
 					Rename
+				</button>
+				<button
+					type="button"
+					class="btn btn-ghost btn-sm justify-start"
+					role="menuitem"
+					onclick={() => run(onfinishing)}
+				>
+					Voice finishing
 				</button>
 				<button
 					type="button"

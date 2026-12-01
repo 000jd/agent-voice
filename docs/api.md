@@ -673,13 +673,15 @@ needed, then proxies to the Streamable HTTP endpoint. That keeps a stdio-only
 client from spawning a second GPU owner. Direct HTTP clients can mount
 `http://127.0.0.1:8000/mcp/` instead.
 
-24 tools, split into a `core` (16) and a `full` surface by `AGENT_VOICE_TOOLSET`:
+26 tools, split into a `core` (18) and a `full` surface by `AGENT_VOICE_TOOLSET`:
 
 | Tool | Surface | Purpose |
 |---|---|---|
 | `server_info` | core | **Call first.** Free snapshot — version, defaults, voices, engines, `inbox_dir`, `asr_engines`, `dubbing_available`, GPU state |
 | `speak` | core | One utterance → file path. `voice`, `speaker` or `instruct`, `markup`, `spell_identifiers`, `paragraph_gap_ms`, `project`, per-call `pronunciations` |
-| `speak_script` | core | Multi-beat script with exact timings plus SRT/VTT |
+| `preview_pronunciation` | core | Read the display text and spoken text segments for a project, voice ID, and optional per-call overrides. Uses no worker. |
+| `set_pronunciation` | core | Save or replace one pronunciation rule in an explicit scope. Pass the project slug or registered voice ID as `scope_id`. |
+| `speak_script` | core | Multi-beat script with exact timings plus SRT/VTT. Set `audiobook_title` and per-beat `chapter_title` for M4B export. |
 | `start_script_job` | core | Start the same render in the background, return a `job_id` |
 | `get_job` | core | Poll a job |
 | `cancel_job` | core | Cancel a job |
@@ -707,7 +709,7 @@ client from spawning a second GPU owner. Direct HTTP clients can mount
 | Value | Tools exposed |
 |---|---|
 | `auto` (default) | `core`, plus the management tools when mutation is enabled |
-| `core` | 16: synthesis, transcription, dubbing, voice clone/design/list/delete, GPU status. No engine/model management |
+| `core` | 18: synthesis, pronunciation, transcription, dubbing, voice clone/design/list/delete, GPU status |
 | `full` | Everything, so the per-call loopback + mutation guard answers with an actionable error |
 
 Transcription and dubbing are **core**, not full-only: reading audio and re-voicing a

@@ -22,6 +22,8 @@ The Python daemon keeps the GPU free between jobs, routes requests to isolated
 engine subprocesses, and serves the packaged Studio without a Node.js runtime.
 Agents get compact JSON, artifact paths, or PCM streams through the same daemon.
 
+![Agent Voice Studio in dark mode with the Speak editor, voice inspector, and waveform player](demo/studio.png)
+
 ## At a glance
 
 | | |
@@ -506,17 +508,30 @@ same daemon; Python users never need Node or Bun to install or run `agent-voice`
 `agent-voice serve --no-ui` or `AGENT_VOICE_UI=off` disables it.
 
 - **Speak** autosaves named scripts, renders multi-speaker batches, and retries
-  individual lines using cached audio for the other lines.
+  individual lines using cached audio for the other lines. Audition and approve
+  a take per line, or import Markdown headings and export a chaptered M4B audiobook.
 - **Voices** previews presets, clones voices from samples, and auditions voice
-  designs.
+  designs. Compare untreated and finished audio, then save EQ and compression to a voice.
 - **Transcribe** records or uploads audio and video, edits timed subtitle cues,
   and exports SRT or VTT.
 - **Dubbing** saves projects with the source transcript and editable translations.
-  Choose a voice and render an MP4, then reopen the project for revisions.
+  Compare the source and dubbed audio at each cue, see timing overruns, and repair
+  edited lines while reusing cached audio for the rest.
 - **Library** keeps recordings and transcripts searchable. The docked player adds
   chapter markers to saved recordings.
 - **Models** and **Settings** show engine availability, manage model weights, and
   provide diagnostics and daemon preferences.
+
+<details>
+<summary>Studio workflow screenshots</summary>
+
+![Chaptered audiobook with two voices, an approved take, and the M4B download control](demo/audiobook.png)
+
+![Dubbing review with timed source and dub controls and an overrun warning](demo/dubbing.png)
+
+![Voice finishing dialog with bass, treble, compression, and original and finished previews](demo/voice-finishing.png)
+
+</details>
 
 For frontend development:
 

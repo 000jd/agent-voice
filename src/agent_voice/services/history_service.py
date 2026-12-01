@@ -76,7 +76,11 @@ def record_script(
     beats: list[dict[str, Any]],
     request: Any = None,
 ) -> HistoryItem:
-    text = " · ".join(str(beat.get("text", "")) for beat in beats[:2])
+    from ..schemas import ChapterList
+
+    text = getattr(request, "audiobook_title", None) or " · ".join(
+        str(beat.get("text", "")) for beat in beats[:2]
+    )
     item = ctx.history.record(
         kind="script",
         text=text,
@@ -89,6 +93,7 @@ def record_script(
         audio_url=f"/audio/{result.artifact_id}",
         rerenderable=False,
         request=request.model_dump(mode="json") if hasattr(request, "model_dump") else {},
+        chapter_list=ChapterList(chapters=result.chapters),
     )
     return _publish(ctx, item)
 

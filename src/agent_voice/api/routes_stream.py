@@ -168,7 +168,7 @@ async def _prepare_stream(
     plan = plan_utterance(
         ctx,
         script,
-        target=target,
+        voice_id=target.voice_id,
         project=project,
         spell_identifiers=spell_identifiers,
         overrides=pronunciations,

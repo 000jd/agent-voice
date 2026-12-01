@@ -102,6 +102,8 @@ async def call_expecting_error(client, name: str, arguments: dict) -> dict:
 EXPECTED_TOOLS = {
     "server_info",
     "speak",
+    "preview_pronunciation",
+    "set_pronunciation",
     "speak_script",
     "start_script_job",
     "get_job",
@@ -473,6 +475,15 @@ async def test_clone_list_delete_voice(tmp_path):
         listed = payload(await client.call_tool("list_voices", {}))["voices"]
         assert any(v["voice_id"] == voice_id for v in listed)
 
+        await client.call_tool(
+            "set_pronunciation",
+            {"word": "Qwen", "replacement": "Chwen", "scope": "voice", "scope_id": voice_id},
+        )
+        preview = payload(
+            await client.call_tool("preview_pronunciation", {"text": "Qwen", "voice_id": voice_id})
+        )
+        assert preview["spoken_segments"] == ["Chwen"]
+
         deleted = payload(await client.call_tool("delete_voice", {"voice_id": voice_id}))
         assert deleted["deleted"] == voice_id
 
@@ -589,7 +600,9 @@ async def test_mutation_disabled_blocks_register_engine(tmp_path):
         # Speech *in* and dubbing are the release, not an operator extra, so they
         # belong on the default surface — and a dubbing agent that had to ask an
         # operator to flip AGENT_VOICE_TOOLSET first would not be agent-native.
-        assert len(names) == 16
+        # Pronunciation preview and scoped rules are also on the core surface.
+        assert len(names) == 18
+        assert {"preview_pronunciation", "set_pronunciation"} <= names
         assert "delete_voice" in names
         assert "design_voice" in names
 
@@ -1031,10 +1044,9 @@ async def test_core_tool_schema_weight_stays_compact(tmp_path):
       core by design, so this is real weight the model pays, not something a
       shorter docstring can buy back.
 
-    20,600 keeps a little headroom over the final v0.5.0 contract without
-    pretending the payload shrank. The full 2,500-token target remains below the
-    structural floor (including output schemas); the description budget above is
-    the part that can actually be trimmed, and it still has 286 chars of slack.
+    The pronunciation tools and chaptered script support bring it to 22,618 chars.
+    The ceiling leaves a small margin for the additional schemas while
+    the separate description budget still owns the size of tool prose.
     """
     async with mcp_client(tmp_path, ALLOW_AGENT_ENGINE_MUTATION="false") as (client, _app):
         tools = await client.list_tools()
@@ -1043,7 +1055,7 @@ async def test_core_tool_schema_weight_stays_compact(tmp_path):
             separators=(",", ":"),
             default=str,
         )
-        assert len(compact) <= 20_600, (
+        assert len(compact) <= 22_800, (
             f"core tools/list payload is {len(compact)} chars (~{len(compact) // 4} "
             "tokens); keep docstrings to 1-2 sentences and add detail to "
             "skills/agent-voice/SKILL.md"
@@ -1068,6 +1080,9 @@ async def test_guide_and_voices_resources_are_registered(tmp_path):
         uris = {str(resource.uri) for resource in await client.list_resources()}
         assert "agent-voice://voices" in uris
         assert "agent-voice://guide" in uris
+        guide = await client.read_resource("agent-voice://guide")
+        assert "preview_pronunciation" in guide[0].text
+        assert "set_pronunciation" in guide[0].text
 
 
 @pytest.mark.asyncio
@@ -1171,6 +1186,64 @@ async def test_speak_pronunciations_change_the_spoken_text(tmp_path):
         assert rewritten["cached"] is False
         assert repeat["cached"] is True
         assert repeat["file_path"] == rewritten["file_path"]
+
+
+@pytest.mark.asyncio
+async def test_mcp_pronunciation_preview_save_and_studio_share_rules(tmp_path):
+    async with mcp_client(tmp_path, ALLOW_AGENT_ENGINE_MUTATION="false") as (client, app):
+        args = {"text": "kubectl [spell]CPU[/spell]", "project": "infra"}
+        initial = payload(await client.call_tool("preview_pronunciation", args))
+        assert initial["display_text"] == "kubectl CPU"
+        assert " ".join(initial["spoken_segments"]) == "kubectl C P U"
+
+        await client.call_tool(
+            "set_pronunciation",
+            {
+                "word": "kubectl",
+                "replacement": "cube control",
+                "scope": "project",
+                "scope_id": "infra",
+            },
+        )
+        preview = payload(await client.call_tool("preview_pronunciation", args))
+        assert " ".join(preview["spoken_segments"]) == "cube control C P U"
+        other_project = payload(
+            await client.call_tool("preview_pronunciation", {**args, "project": "elsewhere"})
+        )
+        assert other_project == initial
+        override = payload(
+            await client.call_tool(
+                "preview_pronunciation", {**args, "pronunciations": {"kubectl": "kube tool"}}
+            )
+        )
+        assert " ".join(override["spoken_segments"]) == "kube tool C P U"
+
+        async with httpx2.AsyncClient(
+            transport=StreamingASGITransport(app), base_url="http://testserver"
+        ) as rest:
+            response = await rest.get("/v1/lexicon", params={"project": "infra"})
+        assert response.status_code == 200
+        assert response.json()["effective"] == {"kubectl": "cube control"}
+        assert app.state.ctx.workers.spawn_count == 0
+
+
+@pytest.mark.asyncio
+async def test_mcp_pronunciation_tools_reject_invalid_paths_and_caps(tmp_path):
+    async with mcp_client(tmp_path, MAX_TEXT_CHARS=20) as (client, app):
+        for arguments in (
+            {"scope": "project"},
+            {"scope": "project", "scope_id": "../other"},
+            {"scope": "voice", "scope_id": "missing"},
+            {"scope": "global", "scope_id": "infra"},
+        ):
+            error = await call_expecting_error(
+                client, "set_pronunciation", {"word": "term", "replacement": "spoken", **arguments}
+            )
+            assert error["error_code"] == "BAD_REQUEST"
+        error = await call_expecting_error(client, "preview_pronunciation", {"text": "x" * 21})
+        assert error["error_code"] == "TEXT_TOO_LONG"
+        assert app.state.ctx.lexicon.effective() == {}
+        assert app.state.ctx.workers.spawn_count == 0
 
 
 @pytest.mark.asyncio

@@ -59,6 +59,7 @@ def summary(ctx: Any, metadata: VoiceMetadata) -> VoiceSummary:
         design_instruct=metadata.design_instruct,
         consent_recorded_at=metadata.consent_recorded_at,
         has_preview=bool(support),
+        finishing=metadata.finishing,
         engine_support=support,
     )
 

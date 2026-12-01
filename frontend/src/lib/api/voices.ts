@@ -10,7 +10,7 @@ import {
 	type CreatedVoice
 } from './guards.js';
 import { ApiError } from './client.js';
-import type { VoiceDetail, VoicePreview, VoiceSummary } from './types.js';
+import type { VoiceDetail, VoiceFinishing, VoicePreview, VoiceSummary } from './types.js';
 import type { components } from './schema.js';
 
 type WireTrim = components['schemas']['DraftTrim'];
@@ -19,6 +19,7 @@ export type VoicePatch = {
 	name?: string;
 	language?: string;
 	notes?: string;
+	finishing?: VoiceFinishing;
 };
 
 export type CloneFromDraftInput = {
@@ -65,7 +66,8 @@ export async function patchVoice(voiceId: string, patch: VoicePatch): Promise<Cr
 		body: {
 			name: patch.name ?? null,
 			language: patch.language ?? null,
-			notes: patch.notes ?? null
+			notes: patch.notes ?? null,
+			finishing: patch.finishing ?? null
 		}
 	})) as Parameters<typeof unwrap>[0];
 	return parseCreatedVoice(unwrap(result, `/v1/voices/${voiceId}`));
@@ -120,11 +122,12 @@ export async function previewVoice(
 	voiceId: string,
 	text: string,
 	engine?: string | null,
-	model?: string | null
+	model?: string | null,
+	finishing?: VoiceFinishing
 ): Promise<VoicePreview> {
 	const result = (await api['/v1/voices/{voice_id}/preview'].POST({
 		params: { path: { voice_id: voiceId } },
-		body: { text, engine: engine ?? null, model: model ?? null }
+		body: { text, engine: engine ?? null, model: model ?? null, finishing: finishing ?? null }
 	})) as Parameters<typeof unwrap>[0];
 	return parseVoicePreview(unwrap(result, `/v1/voices/${voiceId}/preview`));
 }

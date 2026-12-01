@@ -379,6 +379,16 @@ class VoiceSample(BaseModel):
     created_at: float
 
 
+class VoiceFinishing(BaseModel):
+    bass_db: float = Field(default=0, ge=-9, le=9)
+    treble_db: float = Field(default=0, ge=-9, le=9)
+    compression: bool = False
+
+    @property
+    def active(self) -> bool:
+        return bool(self.bass_db or self.treble_db or self.compression)
+
+
 class VoiceMetadata(BaseModel):
     voice_id: str
     name: str
@@ -397,6 +407,7 @@ class VoiceMetadata(BaseModel):
     samples: list[VoiceSample] = Field(default_factory=list)
     consent_recorded_at: float | None = None
     consent_version: str = ""
+    finishing: VoiceFinishing = Field(default_factory=VoiceFinishing)
 
     @field_validator("name")
     @classmethod
@@ -428,6 +439,7 @@ class VoiceSummary(BaseModel):
     design_instruct: str = ""
     consent_recorded_at: float | None = None
     has_preview: bool = False
+    finishing: VoiceFinishing = Field(default_factory=VoiceFinishing)
     engine_support: list[VoiceEngineSupport] = Field(default_factory=list)
 
 
@@ -542,6 +554,7 @@ class VoicePatchRequest(BaseModel):
     name: str | None = None
     notes: str | None = None
     language: str | None = None
+    finishing: VoiceFinishing | None = None
 
     @field_validator("name")
     @classmethod
@@ -567,6 +580,7 @@ class PreviewRequest(BaseModel):
     text: str = "This is a preview of the selected voice."
     engine: str | None = None
     model: str | None = None
+    finishing: VoiceFinishing | None = None
 
 
 class PresetPreviewRequest(PreviewRequest):
@@ -962,6 +976,7 @@ class SynthesisResult(BaseModel):
 
 class BeatSpec(BaseModel):
     text: str
+    chapter_title: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"\S")
     voice: str | None = None
     speaker: str | None = None
     instruct: str = ""
@@ -998,6 +1013,7 @@ class ScriptRequest(BaseModel):
     quality: QualityTier = "high"
     format: ResponseFormat = "wav"
     export_srt: bool = True
+    audiobook_title: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"\S")
     pronunciations: dict[str, str] | None = None
     """Per-call overrides applied to every beat's spoken text."""
     markup: bool = True
@@ -1075,6 +1091,8 @@ class ScriptResult(BaseModel):
     srt_path: str | None = None
     vtt_path: str | None = None
     timing_json_path: str | None = None
+    audiobook_path: str | None = None
+    chapters: list[Chapter] = Field(default_factory=list)
     engine_id: str
     model_alias: str
     format: ResponseFormat = "wav"
@@ -1239,9 +1257,7 @@ class DubOverflow(BaseModel):
     atempo: float
 
 
-class DubRenderRequest(BaseModel):
-    dub_id: str
-    segments: list[DubSegmentSpec]
+class DubRenderOptions(BaseModel):
     voice: str | None = None
     speaker: str | None = None
     auto_clone_source: bool = False
@@ -1267,6 +1283,12 @@ class DubRenderRequest(BaseModel):
         return value
 
 
+class DubRenderRequest(DubRenderOptions):
+    dub_id: str
+    segments: list[DubSegmentSpec]
+    revision: int | None = Field(default=None, ge=0)
+
+
 class DubRenderResult(BaseModel):
     dub_id: str
     file_path: str
@@ -1279,6 +1301,8 @@ class DubRenderResult(BaseModel):
     ``sidechaincompress``/``alimiter``, or ``keep_original_bed`` was false."""
     segments_count: int
     cached_segments: int = 0
+    review_audio: bool = False
+    revision: int | None = None
     """How many lines came from the synthesis cache. Re-rendering after editing
     one line should report all the others here."""
     overflow_warnings: list[DubOverflow] = Field(default_factory=list)
@@ -1304,6 +1328,7 @@ class DubProject(DubProjectSummary):
     revision: int = 0
     speaker_reference_available: bool = False
     result: DubRenderResult | None = None
+    render_options: DubRenderOptions | None = None
 
 
 class DubTranslationUpdate(BaseModel):

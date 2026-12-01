@@ -27,6 +27,7 @@
 	import DesignDialog from '#lib/components/voices/design-dialog.svelte';
 	import PresetCard from '#lib/components/voices/preset-card.svelte';
 	import VoiceCard from '#lib/components/voices/voice-card.svelte';
+	import VoiceFinishing from '#lib/components/voices/voice-finishing.svelte';
 	import { downloadBlob, sanitizeFilename } from '#lib/format.js';
 	import { clone } from '#lib/stores/clone.svelte.js';
 	import { getPlayer } from '#lib/stores/player.svelte.js';
@@ -49,6 +50,8 @@
 	let previewingId = $state<string | null>(null);
 	let renameOpen = $state(false);
 	let renameTarget = $state<VoiceSummary | null>(null);
+	let finishingTarget = $state<VoiceSummary | null>(null);
+	let finishingOpen = $state(false);
 	let renameValue = $state('');
 	let renameBusy = $state(false);
 	let renameError = $state<ApiErrorPayload | null>(null);
@@ -372,6 +375,10 @@
 										onuse={() => useVoice(voice)}
 										onrename={() => openRename(voice)}
 										onsample={() => clone.begin('add-sample', voice)}
+										onfinishing={() => {
+											finishingTarget = voice;
+											finishingOpen = true;
+										}}
 										onretranscribe={() => void repairTranscript(voice)}
 										onexport={() => void exportCard(voice)}
 										ondelete={() => askDelete(voice)}
@@ -429,6 +436,10 @@
 
 <CloneDialog />
 <DesignDialog bind:open={designOpen} />
+
+{#if finishingOpen && finishingTarget}
+	<VoiceFinishing bind:open={finishingOpen} voice={finishingTarget} />
+{/if}
 
 <Dialog
 	bind:open={renameOpen}

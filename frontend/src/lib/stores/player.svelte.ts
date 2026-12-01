@@ -22,6 +22,8 @@ export type PlayerDeps = {
 	revokeObjectURL: (url: string) => void;
 };
 
+export type PlaybackRange = { start: number; end: number };
+
 function audioErrorMessage(error: unknown): string {
 	if (error instanceof ApiError) {
 		if (error.status === 401) {
@@ -85,11 +87,13 @@ export class Player {
 	peaks = $state<number[]>([]);
 	rate = $state(1);
 	volume = $state(1);
+	loop = $state<PlaybackRange | null>(null);
 
 	private deps: PlayerDeps;
 	private audio: AudioLike | null = null;
 	private objectUrl: string | null = null;
 	private loadToken = 0;
+	private loopTimer: ReturnType<typeof setInterval> | null = null;
 
 	constructor(deps: PlayerDeps) {
 		this.deps = deps;
@@ -150,41 +154,56 @@ export class Player {
 	}
 
 	private attach(audio: AudioLike): void {
-		audio.addEventListener('timeupdate', () => {
-			if (Number.isFinite(audio.duration) && audio.duration > 0) this.duration = audio.duration;
+		const on = (type: string, listener: () => void) => {
+			audio.addEventListener(type, () => {
+				if (this.audio === audio) listener();
+			});
+		};
+		const updateDuration = () => {
+			if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+			this.duration = audio.duration;
+			if (this.loop && this.loop.end > this.duration) {
+				if (!this.setLoopRange(this.loop.start, this.duration)) this.clearLoop();
+			}
+		};
+		on('timeupdate', () => {
+			updateDuration();
+			this.wrapLoop();
 			this.currentTime =
 				this.duration > 0 ? Math.min(audio.currentTime, this.duration) : audio.currentTime;
 		});
-		audio.addEventListener('loadedmetadata', () => {
-			if (Number.isFinite(audio.duration) && audio.duration > 0) this.duration = audio.duration;
-		});
-		audio.addEventListener('ended', () => {
-			this.playing = false;
+		on('loadedmetadata', updateDuration);
+		on('ended', () => {
+			// The media element can finish before the next loop check at the file boundary.
+			if (this.loop && audio.currentTime >= this.loop.end) {
+				this.seekSeconds(this.loop.start);
+				void this.start();
+				return;
+			}
+			this.setPlaying(false);
 			this.currentTime = this.duration;
 		});
-		audio.addEventListener('play', () => {
-			this.playing = true;
-		});
-		audio.addEventListener('pause', () => {
-			this.playing = false;
-		});
-		audio.addEventListener('error', () => {
+		on('play', () => this.setPlaying(true));
+		on('pause', () => this.setPlaying(false));
+		on('error', () => {
 			this.error = 'Audio could not be played by this browser.';
-			this.playing = false;
+			this.setPlaying(false);
 		});
 	}
 
 	private async start(): Promise<void> {
-		if (!this.audio) return;
+		const audio = this.audio;
+		if (!audio) return;
 		this.error = '';
 		try {
-			await this.audio.play();
-			this.playing = true;
+			await audio.play();
+			if (this.audio === audio) this.setPlaying(!audio.paused);
 		} catch (error) {
+			if (this.audio !== audio) return;
 			this.error = audioErrorMessage(error);
-			this.playing = false;
+			this.setPlaying(false);
 		} finally {
-			this.loading = false;
+			if (this.audio === audio) this.loading = false;
 		}
 	}
 
@@ -192,7 +211,7 @@ export class Player {
 		if (!this.audio) return;
 		if (this.playing) {
 			this.audio.pause();
-			this.playing = false;
+			this.setPlaying(false);
 			return;
 		}
 		void this.start();
@@ -205,8 +224,55 @@ export class Player {
 
 	seekSeconds(seconds: number): void {
 		const next = clamp(seconds, 0, this.duration || 0);
+		if (this.loop && (next < this.loop.start || next >= this.loop.end)) this.clearLoop();
 		this.currentTime = next;
 		if (this.audio) this.audio.currentTime = next;
+	}
+
+	toggleLoop(): void {
+		if (this.loop) {
+			this.clearLoop();
+			return;
+		}
+		const length = Math.min(5, this.duration);
+		const start = Math.min(this.currentTime, this.duration - length);
+		this.setLoopRange(start, start + length);
+	}
+
+	setLoopRange(start: number, end: number): boolean {
+		if (!Number.isFinite(start) || !Number.isFinite(end) || this.duration <= 0) return false;
+		start = clamp(start, 0, this.duration);
+		end = clamp(end, 0, this.duration);
+		if (end - start < Math.min(0.25, this.duration)) return false;
+		this.loop = { start, end };
+		if (this.currentTime < start || this.currentTime >= end) this.seekSeconds(start);
+		this.syncLoopTimer();
+		return true;
+	}
+
+	clearLoop(): void {
+		this.loop = null;
+		this.syncLoopTimer();
+	}
+
+	private setPlaying(playing: boolean): void {
+		this.playing = playing;
+		this.syncLoopTimer();
+	}
+
+	private syncLoopTimer(): void {
+		if (this.loop && this.playing) {
+			this.loopTimer ??= setInterval(() => this.wrapLoop(), 25);
+		} else if (this.loopTimer !== null) {
+			clearInterval(this.loopTimer);
+			this.loopTimer = null;
+		}
+	}
+
+	private wrapLoop(): void {
+		if (this.loop && this.audio && !this.audio.paused && this.audio.currentTime >= this.loop.end) {
+			this.seekSeconds(this.loop.start);
+		}
 	}
 
 	setRate(rate: number): void {
@@ -239,7 +305,6 @@ export class Player {
 		this.loadToken += 1;
 		this.clearAudio();
 		this.clip = null;
-		this.playing = false;
 		this.loading = false;
 		this.error = '';
 		this.currentTime = 0;
@@ -248,10 +313,13 @@ export class Player {
 	}
 
 	private clearAudio(): void {
-		if (this.audio) {
-			this.audio.pause();
-			this.audio.src = '';
-			this.audio = null;
+		this.clearLoop();
+		this.setPlaying(false);
+		const audio = this.audio;
+		this.audio = null;
+		if (audio) {
+			audio.pause();
+			audio.src = '';
 		}
 		if (this.objectUrl) {
 			this.deps.revokeObjectURL(this.objectUrl);

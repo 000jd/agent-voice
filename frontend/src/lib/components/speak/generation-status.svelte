@@ -25,16 +25,14 @@
 </script>
 
 {#if speak.phase !== 'idle'}
-	<div
-		class="mt-3 rounded-control border border-rule bg-surface px-3 py-2"
-		aria-live="polite"
-		aria-atomic="true"
-	>
+	<div class="mt-3 rounded-control border border-rule bg-surface px-3 py-2">
 		<div class="flex flex-wrap items-center gap-2">
-			<span class={`chip ${chipClass}`}>{labels[speak.phase]}</span>
-			<span class="min-w-0 flex-1 truncate text-[12px] text-ink-secondary">
-				{speak.jobMessage || (speak.busy ? 'Waiting for the daemon…' : '')}
-			</span>
+			<div class="flex min-w-0 flex-1 items-center gap-2" role="status">
+				<span class={`chip ${chipClass}`}>{labels[speak.phase]}</span>
+				<span class="min-w-0 truncate text-[12px] text-ink-secondary">
+					{speak.jobMessage || (speak.busy ? 'Waiting for the daemon…' : '')}
+				</span>
+			</div>
 			{#if speak.busy}
 				<span class="metric text-[11px] text-ink-muted">{formatElapsed(speak.elapsedMs)}</span>
 				<button type="button" class="btn btn-sm btn-ghost" onclick={() => void speak.cancel()}>
@@ -51,11 +49,11 @@
 		</div>
 
 		{#if speak.busy}
-			<div class={`progress-track mt-2 ${speak.jobProgress > 0 ? '' : 'indeterminate'}`}>
-				{#if speak.jobProgress > 0}
-					<div class="progress-fill" style={`width: ${Math.round(speak.jobProgress * 100)}%`}></div>
-				{/if}
-			</div>
+			<div
+				class="progress-track indeterminate mt-2 h-1.5"
+				role="progressbar"
+				aria-label="Speech render progress"
+			></div>
 		{/if}
 
 		{#if speak.error}

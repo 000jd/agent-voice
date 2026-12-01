@@ -27,6 +27,7 @@ from ..audio_utils import (
     CROSSFADE_MS,
     SAMPLE_RATE,
     crossfade_stitch,
+    export_audiobook,
     fit_segment,
     probe_duration,
     silence,
@@ -39,6 +40,7 @@ from ..schemas import (
     AgentVoiceError,
     BeatSpec,
     BeatTiming,
+    Chapter,
     ErrorCode,
     ModelMode,
     ScriptRequest,
@@ -341,6 +343,20 @@ async def render_script(
 
             convert_audio(master, final, response_format=payload.format)
 
+        chapters = [
+            Chapter(title=beat.chapter_title, time_sec=timing.start_sec)
+            for beat, timing in zip(payload.beats, timings, strict=True)
+            if beat.chapter_title is not None
+        ]
+        book_path = None
+        if payload.audiobook_title is not None:
+            if not chapters or chapters[0].time_sec > 0:
+                chapters.insert(0, Chapter(title=payload.audiobook_title, time_sec=0))
+            book_path = export_audiobook(
+                master, final.with_suffix(".m4b"), title=payload.audiobook_title,
+                chapters=chapters, duration=total,
+            )
+
         result = ScriptResult(
             artifact_id=artifact_id,
             file_path=str(final),
@@ -349,6 +365,8 @@ async def render_script(
             engine_id=representative.engine_id,
             model_alias=representative.model_alias,
             format=payload.format,
+            audiobook_path=str(book_path) if book_path else None,
+            chapters=chapters,
         )
 
         if payload.export_srt:

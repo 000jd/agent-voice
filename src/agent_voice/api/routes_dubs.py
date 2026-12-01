@@ -65,10 +65,12 @@ async def delete_dub(dub_id: str, request: Request):
 
 
 @router.get("/{dub_id}/media/{format}")
-async def dub_media(dub_id: str, format: Literal["source", "mp4", "srt", "vtt"], request: Request):
+async def dub_media(
+    dub_id: str, format: Literal["source", "wav", "mp4", "srt", "vtt"], request: Request
+):
     path = uploaded_dub_media(request.app.state.ctx, dub_id, format)
     if not path.is_file():
         raise AgentVoiceError(ErrorCode.RECORD_NOT_FOUND, "The dub file is unavailable.")
-    if format == "source":
+    if format in ("source", "wav"):
         return FileResponse(path, media_type="audio/wav")
     return FileResponse(path, filename=path.name)

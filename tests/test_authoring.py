@@ -1,9 +1,37 @@
 from pathlib import Path
 
+import numpy as np
+import soundfile as sf
 from fastapi.testclient import TestClient
 
 from agent_voice.api.app import create_app
 from agent_voice.schemas import TranscribeSegment
+
+
+def test_saved_finishing_changes_rendered_samples_without_resynthesizing(tmp_path, settings):
+    app = create_app(settings=settings, mount_mcp=False)
+    with TestClient(app) as client:
+        reference = tmp_path / "tone.wav"
+        sample_rate = 24_000
+        samples = 0.2 * np.sin(2 * np.pi * 220 * np.arange(5 * sample_rate) / sample_rate)
+        sf.write(reference, samples, sample_rate)
+        voice = app.state.ctx.voices.add_prepared(
+            name="Narrator", prepared_wav=reference, x_vector_only=True
+        )
+        request = {"voice": voice.voice_id, "text": "Check the last reading before export."}
+        original = client.post("/v1/agent/speak", json=request)
+        assert original.status_code == 200, original.text
+        preset = {"bass_db": 6, "treble_db": 0, "compression": True}
+        updated = client.patch(f"/v1/voices/{voice.voice_id}", json={"finishing": preset})
+        assert updated.status_code == 200, updated.text
+        finished = client.post("/v1/agent/speak", json=request)
+        assert finished.status_code == 200, finished.text
+        raw, result = original.json(), finished.json()
+        assert result["cached"] is True
+        assert raw["duration_sec"] == result["duration_sec"]
+        assert raw["artifact_id"] != result["artifact_id"]
+        assert not np.array_equal(sf.read(raw["file_path"])[0], sf.read(result["file_path"])[0])
+        assert client.get(f"/v1/voices/{voice.voice_id}").json()["voice"]["finishing"] == preset
 
 
 def test_saved_script_revision_and_reopen(tmp_path, settings):

@@ -87,6 +87,8 @@ export type VoiceEngineSupport = {
 	maxRefSamples: number;
 };
 
+export type VoiceFinishing = { bass_db: number; treble_db: number; compression: boolean };
+
 export type VoiceSummary = {
 	id: string;
 	name: string;
@@ -103,6 +105,7 @@ export type VoiceSummary = {
 	designInstruct: string;
 	consentRecordedAt: number | null;
 	hasPreview: boolean;
+	finishing?: VoiceFinishing;
 	engineSupport: VoiceEngineSupport[];
 };
 
@@ -467,6 +470,7 @@ export type SpeakRequest = {
 	spell_identifiers: boolean;
 	paragraph_gap_ms: number;
 	project?: string | null;
+	pronunciations?: Record<string, string>;
 };
 
 export type SynthesisResult = {

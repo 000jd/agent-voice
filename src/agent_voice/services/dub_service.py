@@ -634,6 +634,12 @@ async def _render_project(
     # S1 admission: every slot, the count, and the media duration, before a single
     # synthesis. All of it is the caller's to fix, so all of it fails fast.
     _validate_segments(payload, duration_sec, ctx.settings.max_dub_segments)
+    if payload.revision is not None and project.get("revision") != payload.revision:
+        raise AgentVoiceError(
+            ErrorCode.EDIT_CONFLICT,
+            "The translations changed before this render started.",
+            "Reopen the project and review the latest translations.",
+        )
 
     # S2 routing. Resolving the first line up front fails fast (VOICE_REQUIRED,
     # MODEL_NOT_FOUND) before the work directory fills with rendered audio.
@@ -795,6 +801,8 @@ async def _render_project(
             source_demuxer=project.get("source_demuxer"),
             source_duration=duration_sec,
         )
+        if persistent:
+            shutil.copyfile(track, final.with_suffix(".wav"))
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         result = DubRenderResult(
@@ -805,6 +813,8 @@ async def _render_project(
             bed_ducked=bed_ducked,
             segments_count=total,
             cached_segments=cached_lines,
+            review_audio=persistent,
+            revision=project.get("revision") if persistent else None,
             overflow_warnings=overflows,
             srt_path=str(srt_path) if srt_path else None,
             vtt_path=str(vtt_path) if vtt_path else None,
@@ -835,6 +845,9 @@ async def _render_project(
         if persistent:
             latest = _load_project(project_dir, payload.dub_id)
             latest["result"] = result.model_dump(mode="json")
+            latest["render_options"] = payload.model_dump(
+                mode="json", exclude={"dub_id", "segments", "revision"}
+            )
             _atomic_write_json(project_dir / PROJECT_FILE, latest)
         succeeded = True
         return result
@@ -845,7 +858,7 @@ async def _render_project(
         # extraction and the synthesis cache instead of paying for them again.
         if persistent:
             if not succeeded and output is not None:
-                for suffix in (".mp4", ".srt", ".vtt", ".timing.json"):
+                for suffix in (".mp4", ".wav", ".srt", ".vtt", ".timing.json"):
                     output.with_suffix(suffix).unlink(missing_ok=True)
         elif succeeded:
             shutil.rmtree(work, ignore_errors=True)
@@ -929,6 +942,8 @@ def uploaded_dub_media(ctx: Any, dub_id: str, format: str) -> Path:
     result = project.get("result")
     if not result or (format in ("srt", "vtt") and not result.get(f"{format}_path")):
         raise AgentVoiceError(ErrorCode.RECORD_NOT_FOUND, "Render the dub to create this file.")
+    if format == "wav" and not result.get("review_audio"):
+        raise AgentVoiceError(ErrorCode.RECORD_NOT_FOUND, "Render the dub to create review audio.")
     identifier = artifact_id(Path(result["file_path"]).name)
     if identifier is None:
         raise AgentVoiceError(ErrorCode.RECORD_NOT_FOUND, "The render file is unavailable.")

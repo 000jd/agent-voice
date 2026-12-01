@@ -441,6 +441,18 @@ class ScopedLexicon:
             return self._store(self.path_for_project(project))
         return self._store(self.global_path)
 
+    def set_entry(
+        self,
+        word: str,
+        replacement: str,
+        *,
+        project: str | None = None,
+        voice_id: str | None = None,
+    ) -> None:
+        """Write one scope and invalidate this daemon's merged lexicons."""
+        self.store_for(project=project, voice_id=voice_id).set(word, replacement)
+        self.clear_cache()
+
     def _store(self, path: Path) -> PronunciationStore:
         store = self._stores.get(path)
         if store is None:

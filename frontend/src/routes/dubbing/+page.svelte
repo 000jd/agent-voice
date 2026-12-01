@@ -57,10 +57,15 @@
 		project !== null && translations.some((line, index) => line !== project?.translations[index])
 	);
 	const filled = $derived(translations.filter((text) => text.trim()).length);
+	const needsRepair = $derived(
+		!!project?.result && (dirty || project.result.revision !== project.revision)
+	);
 	const cues = $derived(
-		project?.segments
-			.slice(first, first + pageSize)
-			.map((cue, offset) => ({ cue, index: first + offset })) ?? []
+		project?.segments.slice(first, first + pageSize).map((cue, offset) => ({
+			cue,
+			index: first + offset,
+			overrun: project?.result?.overflows.find((warning) => warning.index === cue.index)
+		})) ?? []
 	);
 	const working = $derived(
 		loading || uploading || saving || busy || (job !== null && !isTerminal(job))
@@ -103,7 +108,18 @@
 		project = item;
 		translations = [...item.translations];
 		first = 0;
-		cloneSource = false;
+		const options = item.renderOptions;
+		target = options
+			? {
+					voice: options.voice,
+					speaker: options.speaker,
+					engine: options.engine,
+					model: options.model
+				}
+			: {};
+		cloneSource = options?.cloneSource ?? false;
+		keepBed = options?.keepBed ?? true;
+		burn = options?.burn ?? false;
 		job = null;
 		observedJob = storedJob(item.id);
 	}
@@ -299,6 +315,7 @@
 		try {
 			const body: DubRequest = {
 				dub_id: current.id,
+				revision: current.revision,
 				segments: sourcePayload(current),
 				...(cloneSource ? {} : target),
 				auto_clone_source: cloneSource,
@@ -329,14 +346,15 @@
 		}
 	}
 
-	async function seek(seconds: number) {
+	async function seek(seconds: number, kind: 'source' | 'wav' = 'source', end?: number) {
 		if (!project) return;
 		const current = project;
+		const id = `dub:${current.id}:${kind === 'source' ? 'source' : (current.result?.path ?? 'wav')}`;
 		await player.play({
-			id: `dub-source:${current.id}`,
-			url: dubMediaPath(current.id, 'source'),
+			id,
+			url: dubMediaPath(current.id, kind),
 			title: current.title,
-			subtitle: 'Source audio',
+			subtitle: kind === 'source' ? 'Source audio' : 'Dubbed audio',
 			durationSec: current.duration,
 			format: 'wav',
 			engineId: '',
@@ -349,7 +367,10 @@
 			speaker: null,
 			mode: 'clone'
 		});
+		if (player.clip?.id !== id || player.error) return;
+		player.clearLoop();
 		player.seekSeconds(seconds);
+		if (end !== undefined) player.setLoopRange(seconds, end);
 	}
 
 	async function output(format: 'mp4' | 'srt' | 'vtt', play = false) {
@@ -513,21 +534,40 @@
 								{#if dirty}<span class="text-[12px] text-warning">Unsaved translations</span>{/if}
 							</div>
 							<ol class="space-y-2">
-								{#each cues as { cue, index } (cue.index)}
+								{#each cues as { cue, index, overrun } (cue.index)}
 									<li class="rounded-panel border border-rule">
 										<div
 											class="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-panel px-3 py-2"
 										>
-											<button
-												type="button"
-												class="btn btn-sm btn-quiet metric"
-												onclick={() => void seek(cue.startSec)}
-											>
-												<Play class="size-3.5" aria-hidden="true" />
-												{formatTimestamp(cue.startSec)}–{formatTimestamp(cue.endSec)}
-											</button>
-											{#if project.result?.overflows.some((warning) => warning.index === cue.index)}
-												<span class="chip chip-danger">Line ran long</span>
+											<div class="flex flex-wrap items-center gap-2">
+												<span class="metric text-[11px] text-ink-muted"
+													>{formatTimestamp(cue.startSec)}–{formatTimestamp(cue.endSec)}</span
+												>
+												<button
+													type="button"
+													class="btn btn-sm"
+													aria-label={`Play source line ${index + 1}`}
+													onclick={() => void seek(cue.startSec, 'source', cue.endSec)}
+												>
+													<Play class="size-3.5" aria-hidden="true" /> Source
+												</button>
+												{#if project.result?.reviewAudio}
+													<button
+														type="button"
+														class="btn btn-sm"
+														aria-label={`Play dubbed line ${index + 1}`}
+														onclick={() => void seek(cue.startSec, 'wav', cue.endSec)}
+													>
+														<Play class="size-3.5" aria-hidden="true" /> Dub
+													</button>
+												{/if}
+											</div>
+											{#if overrun}
+												<span class="chip chip-danger metric"
+													>Overrun · {overrun.audio.toFixed(2)}s for {overrun.slot.toFixed(
+														2
+													)}s</span
+												>
 											{/if}
 										</div>
 										<div class="grid gap-3 p-3 md:grid-cols-2">
@@ -611,7 +651,8 @@
 										type="button"
 										class="btn btn-primary"
 										disabled={working || !translations.length || filled !== translations.length}
-										onclick={() => void render()}>Render dub</button
+										onclick={() => void render()}
+										>{needsRepair ? 'Repair edited lines' : 'Render dub'}</button
 									>
 									{#if observedJob && !busy}<button
 											type="button"

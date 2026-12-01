@@ -254,6 +254,13 @@ export function ensureConfig(
 	return config;
 }
 
+export function validateLexiconProject(value: string): string | null {
+	const project = value.trim();
+	return !project || /^[a-z0-9][a-z0-9_]{1,40}$/.test(project)
+		? null
+		: 'Use 2–41 lowercase letters, numbers or underscores for the lexicon project. Start with a letter or number.';
+}
+
 export function validateSpeak(text: string, config: SpeakConfig): string | null {
 	if (!text.trim()) return 'Write a line before generating.';
 	if (text.length > 20_000) return 'The daemon accepts at most 20,000 characters.';
@@ -267,7 +274,7 @@ export function validateSpeak(text: string, config: SpeakConfig): string | null 
 		return 'A designed voice needs a description in Advanced.';
 	}
 	if (config.instruct.length > 1000) return 'Instruct is limited to 1,000 characters.';
-	return null;
+	return validateLexiconProject(config.project);
 }
 
 export function buildSpeakRequest(text: string, config: SpeakConfig): SpeakRequest {

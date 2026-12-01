@@ -23,7 +23,14 @@ from filelock import FileLock
 
 from .audio_utils import canonicalise_ref_audio, probe_duration
 from .ids import validate_hex_id, validate_resource_id
-from .schemas import AgentVoiceError, ErrorCode, VoiceMetadata, VoiceSample, validate_voice_name
+from .schemas import (
+    AgentVoiceError,
+    ErrorCode,
+    VoiceFinishing,
+    VoiceMetadata,
+    VoiceSample,
+    validate_voice_name,
+)
 from .security import (
     MAX_REF_AUDIO_SECONDS,
     MIN_REF_AUDIO_SECONDS,
@@ -517,6 +524,7 @@ class VoiceStore:
         name: str | None = None,
         notes: str | None = None,
         language: str | None = None,
+        finishing: VoiceFinishing | None = None,
     ) -> VoiceMetadata:
         metadata = self.get(voice_id)
         if name is not None:
@@ -538,6 +546,8 @@ class VoiceStore:
         if language is not None:
             self._validate_inputs(metadata.name, metadata.ref_text, "", language)
             metadata.language = language
+        if finishing is not None:
+            metadata.finishing = finishing
         self._write_metadata(metadata)
         return metadata
 

@@ -100,6 +100,7 @@ test('captures empty and populated screens at every viewport', async ({ page, re
 	await expect(take).toBeVisible({ timeout: 5_000 });
 	await take.click();
 	await expect(page.getByTestId('player-bar')).toBeVisible();
+	await expect(page.getByRole('slider', { name: 'Seek audio' }).locator('rect').first()).toBeVisible();
 	await page.screenshot({ path: `${out}/player-dark.png`, animations: 'disabled' });
 	await page.getByRole('button', { name: 'Switch to light theme' }).click();
 	await page.waitForTimeout(160);

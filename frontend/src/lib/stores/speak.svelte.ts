@@ -50,7 +50,6 @@ class SpeakStore {
 	phase = $state<SpeakPhase>('idle');
 	jobId = $state<string | null>(null);
 	jobMessage = $state('');
-	jobProgress = $state(0);
 	elapsedMs = $state(0);
 	error = $state<ApiErrorPayload | null>(null);
 	result = $state<SynthesisResult | null>(null);
@@ -164,7 +163,6 @@ class SpeakStore {
 		this.result = null;
 		this.phase = 'queued';
 		this.jobMessage = 'Queued';
-		this.jobProgress = 0;
 		this.elapsedMs = 0;
 		const request = buildSpeakRequest(this.text, this.config);
 		this.renderText = request.text;
@@ -204,7 +202,6 @@ class SpeakStore {
 
 	private applyJob(job: Job): void {
 		this.jobMessage = job.message;
-		this.jobProgress = job.progress;
 		switch (job.status) {
 			case 'pending':
 				this.phase = 'queued';
@@ -241,7 +238,6 @@ class SpeakStore {
 			const result = synthesisFromJob(job);
 			this.result = result;
 			this.phase = 'done';
-			this.jobProgress = 1;
 			const id = job.result?.history_id;
 			const clip = clipFromSynthesis(
 				result,
@@ -287,7 +283,6 @@ class SpeakStore {
 		this.jobId = null;
 		this.error = null;
 		this.jobMessage = '';
-		this.jobProgress = 0;
 		this.elapsedMs = 0;
 	}
 

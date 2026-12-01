@@ -99,12 +99,12 @@ async def put_lexicon(payload: dict, request: Request):
     if scope != "voice":
         voice_id = None
     try:
-        store = ctx.lexicon.store_for(
+        ctx.lexicon.set_entry(
+            word,
+            replacement,
             project=str(project) if project else None,
             voice_id=str(voice_id) if voice_id else None,
         )
-        store.set(word, replacement)
-        ctx.lexicon.clear_cache()
     except (AgentVoiceError, ValueError) as exc:
         raise AgentVoiceError(
             ErrorCode.BAD_REQUEST,

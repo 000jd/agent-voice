@@ -2,12 +2,29 @@
 	import { tick } from 'svelte';
 	import GenerationStatus from '#lib/components/speak/generation-status.svelte';
 	import MarkupToolbar from '#lib/components/speak/markup-toolbar.svelte';
+	import PronunciationDialog from '#lib/components/speak/pronunciation-dialog.svelte';
 	import { insertMarkup, type MarkupAction } from '#lib/markup.js';
 	import { modeSummary } from '#lib/speak.js';
 	import { speak } from '#lib/stores/speak.svelte.js';
 	import { studio } from '#lib/stores/studio.svelte.js';
 
 	let textarea = $state<HTMLTextAreaElement | null>(null);
+	let pronunciationOpen = $state(false);
+	let selectedTerm = $state('');
+	let pronunciationButton = $state<HTMLButtonElement | null>(null);
+
+	function openPronunciation(): void {
+		const element = textarea;
+		selectedTerm = element
+			? element.value.slice(element.selectionStart, element.selectionEnd).trim()
+			: '';
+		pronunciationOpen = true;
+	}
+
+	async function restorePronunciationFocus(): Promise<void> {
+		await tick();
+		pronunciationButton?.focus();
+	}
 
 	async function insert(action: MarkupAction): Promise<void> {
 		const element = textarea;
@@ -54,7 +71,17 @@
 	</div>
 
 	<div class="work-controls shrink-0">
-		<MarkupToolbar disabled={!speak.config.markup} oninsert={onInsert} />
+		<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+			<MarkupToolbar disabled={!speak.config.markup} oninsert={onInsert} />
+			<button
+				type="button"
+				class="btn btn-sm"
+				bind:this={pronunciationButton}
+				onclick={openPronunciation}
+			>
+				Pronunciation
+			</button>
+		</div>
 
 		<div class="mt-3 flex flex-wrap items-center gap-2.5">
 			<button
@@ -86,3 +113,11 @@
 		<GenerationStatus />
 	</div>
 </div>
+
+{#if pronunciationOpen}
+	<PronunciationDialog
+		bind:open={pronunciationOpen}
+		initialTerm={selectedTerm}
+		onclose={restorePronunciationFocus}
+	/>
+{/if}
