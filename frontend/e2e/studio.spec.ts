@@ -134,7 +134,21 @@ test('long upload opens with a saveable ten-second trim', async ({ page }) => {
 	await dialog.getByRole('button', { name: 'Done', exact: true }).last().click();
 });
 
-test('design dialog uses a real design checkpoint and explicit take buttons', async ({ page }) => {
+test('design dialog prefers an installed Qwen checkpoint and has explicit take buttons', async ({
+	page
+}) => {
+	// CI has the real manifests but only runs the mock engine. Exercise the catalog
+	// state shown when Qwen is installed, without loading weights on the runner.
+	await page.route('**/v1/engines', async (route) => {
+		const response = await route.fetch();
+		const catalog = (await response.json()) as {
+			engines: { engine_id: string; installed: boolean }[];
+		};
+		for (const engine of catalog.engines) {
+			if (engine.engine_id === 'qwen3_tts') engine.installed = true;
+		}
+		await route.fulfill({ response, json: catalog });
+	});
 	await page.goto('/ui/voices');
 	await page.getByRole('button', { name: 'Design', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'Design a voice' });

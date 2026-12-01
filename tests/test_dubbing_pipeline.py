@@ -32,7 +32,7 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 
 from agent_voice.api.app import AppContext, create_app
-from agent_voice.audio_utils import probe_media
+from agent_voice.audio_utils import mix_bed_with_voice, probe_media
 from agent_voice.config import Settings
 from agent_voice.schemas import (
     AgentVoiceError,
@@ -421,6 +421,19 @@ async def test_render_refuses_a_traversal_dub_id_without_reading_it(
 # ---------------------------------------------------------------------------
 # 2. render_dub, end to end
 # ---------------------------------------------------------------------------
+
+
+def test_bed_mix_preserves_dialogue_after_the_original_audio_ends(tmp_path: Path) -> None:
+    bed = tmp_path / "bed.wav"
+    voice = tmp_path / "voice.wav"
+    sf.write(bed, [0.0] * SAMPLE_RATE, SAMPLE_RATE)
+    sf.write(voice, [0.0] * SAMPLE_RATE + [0.2] * SAMPLE_RATE, SAMPLE_RATE)
+
+    mixed, _ = mix_bed_with_voice(bed, voice, tmp_path / "mixed.wav")
+
+    audio, rate = sf.read(mixed)
+    assert len(audio) == 2 * rate
+    assert abs(audio[-(rate // 2)]).max() > 0.1
 
 
 async def test_render_dub_places_translated_lines_into_the_source_video(

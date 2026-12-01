@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from rich.text import Text
 from typer.testing import CliRunner
 
 from agent_voice.cli import app
@@ -31,7 +32,7 @@ def test_pronunciations_cli_set_list_delete():
 def test_voices_design_exposes_the_candidates_option():
     result = runner.invoke(app, ["voices", "design", "--help"])
     assert result.exit_code == 0
-    assert "--candidates" in result.output
+    assert "--candidates" in Text.from_ansi(result.output).plain
 
 
 def test_pronunciations_cli_rejects_oversized_terms():

@@ -1000,11 +1000,13 @@ def mix_bed_with_voice(
     destination.parent.mkdir(parents=True, exist_ok=True)
 
     threshold = 10 ** (duck_db / 20.0)
+    # The voice track spans the timeline. Keep it first so a shorter bed cannot
+    # drop dialogue near the end of the dub.
     ducked_filter = (
         "[1:a]asplit=2[v1][sc];"
         f"[0:a][sc]sidechaincompress=threshold={threshold:.6f}:ratio=8:"
         "attack=20:release=300[bed];"
-        "[bed][v1]amix=inputs=2:duration=first:dropout_transition=0,"
+        "[v1][bed]amix=inputs=2:duration=first:dropout_transition=0,"
         "alimiter=limit=0.97[a]"
     )
     result = _run(
@@ -1041,7 +1043,7 @@ def mix_bed_with_voice(
         )
 
     plain_filter = (
-        "[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=0,"
+        "[1:a][0:a]amix=inputs=2:duration=first:dropout_transition=0,"
         "alimiter=limit=0.97[a]"
     )
     result = _run(
@@ -1107,6 +1109,8 @@ def mux_video(
     The non-burn path remuxes the video stream untouched (``-c:v copy``): a dub
     changes the audio, and re-encoding picture nobody asked to change is a quality
     loss and a large CPU bill for no benefit.
+    Let both mapped streams finish so audio packet boundaries cannot cut the
+    final video frames during stream copy.
 
     The burn path re-encodes, which is unavoidable when subtitles become pixels,
     and it fails loudly: a caller who asked for burned-in subtitles and silently
@@ -1194,7 +1198,6 @@ def mux_video(
             "aac",
             "-b:a",
             "192k",
-            "-shortest",
             "-movflags",
             "+faststart",
             str(destination),

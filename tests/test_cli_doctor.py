@@ -29,6 +29,7 @@ import httpx
 import pytest
 import uvicorn
 from pydantic import ValidationError
+from rich.text import Text
 from typer.testing import CliRunner
 
 import agent_voice.cli as cli
@@ -735,7 +736,7 @@ def test_mcp_config_requires_a_client() -> None:
     result = runner.invoke(app, ["mcp-config"])
 
     assert result.exit_code != 0
-    assert "--client" in _text(result)
+    assert "--client" in Text.from_ansi(_text(result)).plain
 
 
 # ---------------------------------------------------------------------------
