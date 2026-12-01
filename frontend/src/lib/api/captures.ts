@@ -8,6 +8,7 @@ import {
 	parseTranscribeResult,
 	parseVoiceDraft
 } from './guards.js';
+import type { components } from './schema.js';
 import type { CaptureDetail, CapturePage, TranscribeResult, VoiceDraft } from './types.js';
 import { uploadForm, type UploadTask } from './uploads.js';
 
@@ -37,14 +38,11 @@ export async function getCapture(captureId: string): Promise<CaptureDetail> {
 
 export async function patchCapture(
 	captureId: string,
-	patch: { transcript?: string; title?: string }
+	patch: components['schemas']['CapturePatchRequest']
 ): Promise<CaptureDetail> {
 	const result = (await api['/v1/captures/{capture_id}'].PATCH({
 		params: { path: { capture_id: captureId } },
-		body: {
-			transcript: patch.transcript ?? null,
-			title: patch.title ?? null
-		}
+		body: patch
 	})) as Parameters<typeof unwrap>[0];
 	return parseCaptureDetail(unwrap(result, `/v1/captures/${captureId}`));
 }

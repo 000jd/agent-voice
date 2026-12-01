@@ -856,3 +856,43 @@ async def test_rest_dub_prepare_confines_media_to_the_inbox(
         )
         assert accepted.status_code == 200, accepted.text
         assert accepted.json()["dub_id"]
+
+
+async def test_uploaded_dub_can_be_reopened_and_rerendered(
+    settings: Settings, synth_video: Path,
+):
+    with TestClient(create_app(settings=settings, mount_mcp=False)) as client:
+        prepared = client.post(
+            "/v1/dubs", files={"file": ("source.mp4", synth_video.read_bytes(), "video/mp4")},
+        )
+        assert prepared.status_code == 201, prepared.text
+        project = prepared.json()
+        dub_id = project["dub_id"]
+        path = f"/v1/dubs/{dub_id}"
+        body = _dub_request(project["segments"], dub_id)
+        translations = [segment["text"] for segment in body["segments"]]
+        saved = client.put(
+            f"{path}/translations", json={"revision": 0, "translations": translations}
+        )
+        assert saved.status_code == 200, saved.text
+        assert client.put(
+            f"{path}/translations", json={"revision": 0, "translations": translations}
+        ).status_code == 409
+        started = client.post("/v1/agent/dub/jobs", json=body)
+        assert started.status_code == 200, started.text
+        job = await _await_job(client, started.json()["job_id"])
+        assert job["status"] == "succeeded", job
+        assert client.get(f"{path}/media/mp4").headers["content-type"] == "video/mp4"
+        assert "Mock line" in client.get(f"{path}/media/srt").text
+
+    with TestClient(create_app(settings=settings, mount_mcp=False)) as client:
+        reopened = client.get(path).json()
+        assert reopened["translations"] == translations
+        assert reopened["result"]["file_path"] == job["result"]["file_path"]
+        body["segments"][0]["text"] = "Revision."
+        second = client.post("/v1/agent/dub/render", json=body)
+        assert second.status_code == 200, second.text
+        assert second.json()["cached_segments"] == len(translations) - 1
+        assert "Revision." in client.get(f"{path}/media/vtt").text
+        assert client.delete(path).status_code == 204
+        assert client.get(f"{path}/media/mp4").status_code == 404

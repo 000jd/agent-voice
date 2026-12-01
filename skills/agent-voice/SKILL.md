@@ -447,6 +447,16 @@ what was said. Shorten that one line and re-render: every other line comes back
 `get_job(job_id)`. The packaged `dub_video(media_path, target_language)` prompt walks the
 whole loop, including the overflow retry.
 
+### Hand translations back to Studio
+
+The Dubbing workspace can export a cue JSON file for a video it prepared. Keep
+the supplied `dub_id` and every cue's `index`, `start_sec` and `end_sec`. Use
+`source_text` as the translation input and put the translation in `text`. Return
+the JSON file for **Import translations**, or use the same timed lines and
+`dub_id` with `start_dub_job`. Studio retains its uploaded projects for another
+render. After an MCP render, Studio shows the latest output when you reopen the
+project.
+
 ## 7. Reproducibility
 
 Pass `seed` (e.g. `seed=1234`) to `speak`/`speak_script` for identical audio from

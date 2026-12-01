@@ -12,7 +12,7 @@
 	{#each MARKUP_ACTIONS as action (action.id)}
 		<button
 			type="button"
-			class="btn btn-ghost btn-sm metric h-6 px-1.5 text-[11px]"
+			class="btn btn-quiet btn-sm px-2 text-[12px]"
 			{disabled}
 			title={`Insert ${action.snippet}`}
 			onclick={() => oninsert(action)}
@@ -20,6 +20,4 @@
 			{action.label}
 		</button>
 	{/each}
-	<span class="ml-1 text-[11px] text-ink-muted">[slow] [fast] [emphasis] [spell] [pause 500ms]</span
-	>
 </div>

@@ -385,6 +385,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/captures/{capture_id}/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Capture Chapters */
+        put: operations["set_capture_chapters_v1_captures__capture_id__chapters_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/captures/{capture_id}/export": {
         parameters: {
             query?: never;
@@ -449,6 +466,76 @@ export interface paths {
         /** Diagnostics */
         get: operations["diagnostics_v1_diagnostics_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Dubs */
+        get: operations["list_dubs_v1_dubs_get"];
+        put?: never;
+        /** Upload Dub */
+        post: operations["upload_dub_v1_dubs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dubs/{dub_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dub */
+        get: operations["get_dub_v1_dubs__dub_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Dub */
+        delete: operations["delete_dub_v1_dubs__dub_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dubs/{dub_id}/media/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dub Media */
+        get: operations["dub_media_v1_dubs__dub_id__media__format__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dubs/{dub_id}/translations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Translations */
+        put: operations["save_translations_v1_dubs__dub_id__translations_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -560,6 +647,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/history/{entry_id}/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set History Chapters */
+        put: operations["set_history_chapters_v1_history__entry_id__chapters_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/history/{entry_id}/favorite": {
         parameters: {
             query?: never;
@@ -588,6 +692,23 @@ export interface paths {
         put?: never;
         /** Rerender History */
         post: operations["rerender_history_v1_history__entry_id__rerender_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/history/{entry_id}/subtitles/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Script Subtitles */
+        get: operations["script_subtitles_v1_history__entry_id__subtitles__format__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -762,6 +883,43 @@ export interface paths {
         /** Preview Preset */
         post: operations["preview_preset_v1_presets_preview_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Scripts */
+        get: operations["list_scripts_v1_scripts_get"];
+        put?: never;
+        /** Create Script */
+        post: operations["create_script_v1_scripts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scripts/{script_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Script */
+        get: operations["get_script_v1_scripts__script_id__get"];
+        /** Update Script */
+        put: operations["update_script_v1_scripts__script_id__put"];
+        post?: never;
+        /** Delete Script */
+        delete: operations["delete_script_v1_scripts__script_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1115,6 +1273,13 @@ export interface components {
             /** Language */
             language?: string | null;
         };
+        /** Body_upload_dub_v1_dubs_post */
+        Body_upload_dub_v1_dubs_post: {
+            /** File */
+            file: string;
+            /** Source Language */
+            source_language?: string | null;
+        };
         /** CaptureDetail */
         CaptureDetail: {
             /**
@@ -1122,6 +1287,7 @@ export interface components {
              * @default
              */
             audio_url: string;
+            chapter_list?: components["schemas"]["ChapterList"];
             /** Created At */
             created_at: number;
             /**
@@ -1170,6 +1336,11 @@ export interface components {
              */
             source: "upload" | "path";
             /**
+             * Subtitle Revision
+             * @default 0
+             */
+            subtitle_revision: number;
+            /**
              * Title
              * @default
              */
@@ -1194,6 +1365,10 @@ export interface components {
         };
         /** CapturePatchRequest */
         CapturePatchRequest: {
+            /** Cues */
+            cues?: components["schemas"]["SubtitleCue"][] | null;
+            /** Subtitle Revision */
+            subtitle_revision?: number | null;
             /** Title */
             title?: string | null;
             /** Transcript */
@@ -1206,6 +1381,7 @@ export interface components {
              * @default
              */
             audio_url: string;
+            chapter_list?: components["schemas"]["ChapterList"];
             /** Created At */
             created_at: number;
             /**
@@ -1261,6 +1437,23 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+        };
+        /** Chapter */
+        Chapter: {
+            /** Time Sec */
+            time_sec: number;
+            /** Title */
+            title: string;
+        };
+        /** ChapterList */
+        ChapterList: {
+            /** Chapters */
+            chapters?: components["schemas"]["Chapter"][];
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
         };
         /** ClippingReport */
         ClippingReport: {
@@ -1420,6 +1613,20 @@ export interface components {
              */
             start_sec: number;
         };
+        /**
+         * DubOverflow
+         * @description A line whose audio still overran its slot at the maximum tempo.
+         */
+        DubOverflow: {
+            /** Atempo */
+            atempo: number;
+            /** Audio Sec */
+            audio_sec: number;
+            /** Index */
+            index: number;
+            /** Slot Sec */
+            slot_sec: number;
+        };
         /** DubPrepareRequest */
         DubPrepareRequest: {
             /** Asr Engine */
@@ -1439,6 +1646,48 @@ export interface components {
             project?: string | null;
             /** Source Language */
             source_language?: string | null;
+        };
+        /** DubProject */
+        DubProject: {
+            /** Created At */
+            created_at: number;
+            /** Dub Id */
+            dub_id: string;
+            /** Duration Sec */
+            duration_sec: number;
+            result?: components["schemas"]["DubRenderResult"] | null;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /** Segments */
+            segments: components["schemas"]["TranscribeSegment"][];
+            /**
+             * Source Language
+             * @default
+             */
+            source_language: string;
+            /**
+             * Speaker Reference Available
+             * @default false
+             */
+            speaker_reference_available: boolean;
+            /** Title */
+            title: string;
+            /** Translations */
+            translations: string[];
+        };
+        /** DubProjectSummary */
+        DubProjectSummary: {
+            /** Created At */
+            created_at: number;
+            /** Dub Id */
+            dub_id: string;
+            /** Duration Sec */
+            duration_sec: number;
+            /** Title */
+            title: string;
         };
         /** DubRenderRequest */
         DubRenderRequest: {
@@ -1493,6 +1742,52 @@ export interface components {
             /** Voice */
             voice?: string | null;
         };
+        /** DubRenderResult */
+        DubRenderResult: {
+            /**
+             * Bed Ducked
+             * @default false
+             */
+            bed_ducked: boolean;
+            /**
+             * Cached Segments
+             * @default 0
+             */
+            cached_segments: number;
+            /** Dub Id */
+            dub_id: string;
+            /** Duration Sec */
+            duration_sec: number;
+            /**
+             * Elapsed Ms
+             * @default 0
+             */
+            elapsed_ms: number;
+            /**
+             * Engine Id
+             * @default
+             */
+            engine_id: string;
+            /** File Path */
+            file_path: string;
+            /**
+             * Model Alias
+             * @default
+             */
+            model_alias: string;
+            /** Overflow Warnings */
+            overflow_warnings?: components["schemas"]["DubOverflow"][];
+            /** Segments Count */
+            segments_count: number;
+            /** Srt Path */
+            srt_path?: string | null;
+            /** Timing Json Path */
+            timing_json_path?: string | null;
+            /** Video Stream Copied */
+            video_stream_copied: boolean;
+            /** Vtt Path */
+            vtt_path?: string | null;
+        };
         /**
          * DubSegmentSpec
          * @description One translated line, placed at the source segment's slot.
@@ -1522,12 +1817,19 @@ export interface components {
             /** Voice */
             voice?: string | null;
         };
+        /** DubTranslationUpdate */
+        DubTranslationUpdate: {
+            /** Revision */
+            revision: number;
+            /** Translations */
+            translations: string[];
+        };
         /**
          * ErrorCode
          * @description Single error taxonomy shared by IPC, REST and MCP.
          * @enum {string}
          */
-        ErrorCode: "WORKER_BUSY" | "WORKER_CRASHED" | "CUDA_OOM" | "JOB_CANCELLED" | "MODEL_NOT_FOUND" | "ENGINE_NOT_FOUND" | "ENGINE_NOT_INSTALLED" | "VOICE_NOT_FOUND" | "RECORD_NOT_FOUND" | "VOICE_REQUIRED" | "INVALID_REF_AUDIO" | "TEXT_TOO_LONG" | "PATH_OUTSIDE_BASE" | "AGENT_MUTATION_DISABLED" | "INVALID_SLUG" | "MANIFEST_INVALID" | "TIMEOUT" | "BACKPRESSURE" | "UNSUPPORTED_MEDIA_TYPE" | "MEDIA_TOO_LARGE" | "MEDIA_TOO_LONG" | "MEDIA_LIMIT_EXCEEDED" | "DRAFT_EXPIRED" | "QUOTA_EXCEEDED" | "INSUFFICIENT_STORAGE" | "ARCHIVE_UNSAFE" | "ARCHIVE_TOO_LARGE" | "FORBIDDEN_SETTING" | "DAEMON_RESTARTED" | "BAD_REQUEST" | "INTERNAL_ERROR";
+        ErrorCode: "WORKER_BUSY" | "WORKER_CRASHED" | "CUDA_OOM" | "JOB_CANCELLED" | "MODEL_NOT_FOUND" | "ENGINE_NOT_FOUND" | "ENGINE_NOT_INSTALLED" | "VOICE_NOT_FOUND" | "RECORD_NOT_FOUND" | "EDIT_CONFLICT" | "VOICE_REQUIRED" | "INVALID_REF_AUDIO" | "TEXT_TOO_LONG" | "PATH_OUTSIDE_BASE" | "AGENT_MUTATION_DISABLED" | "INVALID_SLUG" | "MANIFEST_INVALID" | "TIMEOUT" | "BACKPRESSURE" | "UNSUPPORTED_MEDIA_TYPE" | "MEDIA_TOO_LARGE" | "MEDIA_TOO_LONG" | "MEDIA_LIMIT_EXCEEDED" | "DRAFT_EXPIRED" | "QUOTA_EXCEEDED" | "INSUFFICIENT_STORAGE" | "ARCHIVE_UNSAFE" | "ARCHIVE_TOO_LARGE" | "FORBIDDEN_SETTING" | "DAEMON_RESTARTED" | "BAD_REQUEST" | "INTERNAL_ERROR";
         /**
          * ErrorResponse
          * @description Canonical error body. Never a bare string, never a stack trace.
@@ -1553,6 +1855,7 @@ export interface components {
             audio_url: string;
             /** Capture Id */
             capture_id?: string | null;
+            chapter_list?: components["schemas"]["ChapterList"];
             /** Created At */
             created_at: number;
             /** Device */
@@ -1749,6 +2052,44 @@ export interface components {
             seed?: number | null;
             /** Take */
             take?: number | null;
+        };
+        /** SavedScript */
+        SavedScript: {
+            batch?: components["schemas"]["ScriptRequest"];
+            /** Id */
+            id: string;
+            /** Revision */
+            revision: number;
+            speech?: components["schemas"]["SpeakRequest"];
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: number;
+        };
+        /** SavedScriptContent */
+        SavedScriptContent: {
+            batch?: components["schemas"]["ScriptRequest"];
+            speech?: components["schemas"]["SpeakRequest"];
+            /** Title */
+            title: string;
+        };
+        /** SavedScriptSummary */
+        SavedScriptSummary: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: number;
+        };
+        /** SavedScriptUpdate */
+        SavedScriptUpdate: {
+            batch?: components["schemas"]["ScriptRequest"];
+            /** Revision */
+            revision: number;
+            speech?: components["schemas"]["SpeakRequest"];
+            /** Title */
+            title: string;
         };
         /** ScriptRequest */
         ScriptRequest: {
@@ -2067,6 +2408,15 @@ export interface components {
             speed: number;
             /** Voice */
             voice?: string | null;
+        };
+        /** SubtitleCue */
+        SubtitleCue: {
+            /** End Sec */
+            end_sec: number;
+            /** Start Sec */
+            start_sec: number;
+            /** Text */
+            text: string;
         };
         /**
          * TranscribeRequest
@@ -3022,6 +3372,41 @@ export interface operations {
             };
         };
     };
+    set_capture_chapters_v1_captures__capture_id__chapters_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChapterList"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_capture_v1_captures__capture_id__export_get: {
         parameters: {
             query?: {
@@ -3137,6 +3522,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiagnosticsResponse"];
+                };
+            };
+        };
+    };
+    list_dubs_v1_dubs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DubProjectSummary"][];
+                };
+            };
+        };
+    };
+    upload_dub_v1_dubs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_dub_v1_dubs_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DubProject"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dub_v1_dubs__dub_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dub_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DubProject"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_dub_v1_dubs__dub_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dub_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dub_media_v1_dubs__dub_id__media__format__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dub_id: string;
+                format: "source" | "mp4" | "srt" | "vtt";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_translations_v1_dubs__dub_id__translations_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dub_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DubTranslationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DubProject"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3367,6 +3932,41 @@ export interface operations {
             };
         };
     };
+    set_history_chapters_v1_history__entry_id__chapters_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChapterList"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     favorite_history_v1_history__entry_id__favorite_post: {
         parameters: {
             query?: never;
@@ -3412,6 +4012,38 @@ export interface operations {
                 "application/json": components["schemas"]["RerenderRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    script_subtitles_v1_history__entry_id__subtitles__format__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+                format: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -3828,6 +4460,156 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VoicePreviewResult"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scripts_v1_scripts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedScriptSummary"][];
+                };
+            };
+        };
+    };
+    create_script_v1_scripts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedScriptContent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedScript"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_script_v1_scripts__script_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                script_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedScript"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_script_v1_scripts__script_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                script_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedScriptUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedScript"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_script_v1_scripts__script_id__delete: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                script_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

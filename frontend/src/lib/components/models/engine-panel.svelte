@@ -50,11 +50,13 @@
 </script>
 
 <section class="card flex flex-col" aria-labelledby={`engine-${engine.id}`}>
-	<header class="flex flex-wrap items-start gap-2 border-b border-rule p-3">
+	<header
+		class="flex flex-wrap items-start gap-2 rounded-t-panel border-b border-rule bg-panel px-4 py-3"
+	>
 		<div class="min-w-0 flex-1">
 			<h3
 				id={`engine-${engine.id}`}
-				class="flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-ink"
+				class="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink"
 			>
 				{engine.displayName}
 				<span class="chip">{engine.kind.toUpperCase()}</span>
@@ -81,7 +83,7 @@
 		</p>
 	{/if}
 
-	<div class="flex flex-wrap items-end gap-2 border-b border-rule p-3">
+	<div class="flex flex-wrap items-end gap-2.5 border-b border-rule p-4">
 		<div class="space-y-1">
 			<label class="field-label" for={`device-${engine.id}`}>Install for device</label>
 			<select
@@ -109,7 +111,7 @@
 				{engine.installed ? 'Reinstall' : 'Install'}
 			{/if}
 		</button>
-		<p class="min-w-0 flex-1 text-[11px] leading-4 text-ink-muted">
+		<p class="basis-full text-[12px] leading-5 break-words text-ink-muted">
 			{#if mutationAllowed}
 				Runs <code class="metric">uv sync</code> for a device variant and records an audit line. The
 				API installs verified variants only; an experimental one is a terminal decision (<code
@@ -147,7 +149,7 @@
 
 	<ul class="divide-y divide-rule">
 		{#each modelRows as row (row.model.alias)}
-			<li class="px-3 py-2">
+			<li class="px-4 py-2.5">
 				<div class="flex flex-wrap items-center gap-2">
 					<div class="min-w-0 flex-1">
 						<p class="metric truncate text-[12px] text-ink">{row.model.alias}</p>

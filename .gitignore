@@ -31,9 +31,12 @@ frontend/build/
 frontend/coverage/
 frontend/test-results/
 frontend/playwright-report/
+/.web-build-*/
 
 # Local configuration (copy .env.example)
 .env
+/.env.*
+!/.env.example
 
 # Test / tool caches
 .pytest_cache/

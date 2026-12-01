@@ -47,9 +47,12 @@
 	}
 </script>
 
-<section class="flex min-h-0 flex-col border-t border-rule" aria-labelledby="takes-heading">
-	<div class="flex shrink-0 items-center gap-2 px-3 py-1.5 md:px-4">
-		<h2 id="takes-heading" class="text-[12px] font-medium text-ink-secondary">
+<section
+	class="flex shrink-0 flex-col border-t border-rule-strong bg-panel"
+	aria-labelledby="takes-heading"
+>
+	<div class="flex shrink-0 items-center gap-2 px-4 py-2 md:px-5">
+		<h2 id="takes-heading" class="section-heading">
 			Takes <span class="metric text-[11px] text-ink-muted">{speak.takes.length}</span>
 		</h2>
 		{#if speak.compareLeft && speak.compareRight}
@@ -99,13 +102,12 @@
 			<p class="px-3 py-2 text-[12px] text-danger" role="alert">{speak.takesError}</p>
 		{:else if speak.takes.length === 0}
 			<p class="px-3 py-3 text-[12px] leading-5 text-ink-secondary">
-				No takes yet. Generate a line and it is stored here (and in the Library) for the rest of the
-				daemon's retention window.
+				Generate speech to save your first take here and in the Library.
 			</p>
 		{:else}
 			<ul class="divide-y divide-rule">
 				{#each speak.takes as take (take.id)}
-					<li class="group flex items-center gap-1.5 px-2 py-1">
+					<li class="group flex flex-wrap items-center gap-1.5 px-2 py-1">
 						<button
 							type="button"
 							class="btn btn-ghost btn-icon shrink-0"
@@ -121,7 +123,7 @@
 								<Play class="size-3.5" aria-hidden="true" />
 							{/if}
 						</button>
-						<div class="min-w-0 flex-1">
+						<div class="min-w-[100px] flex-1">
 							<p class="truncate text-[12px] text-ink">{shortText(take.text, 88) || 'Untitled'}</p>
 							<p class="metric truncate text-[11px] text-ink-muted">
 								{formatClock(take.durationSec)} · {relativeTime(take.createdAt)}
@@ -129,10 +131,10 @@
 								{#if take.voiceName}· {take.voiceName}{/if}
 							</p>
 						</div>
-						<div class="flex shrink-0 items-center gap-0.5">
+						<div class="ml-auto flex flex-wrap items-center gap-0.5">
 							<button
 								type="button"
-								class={`btn btn-ghost btn-icon ${speak.compareLeft === take.id ? 'text-signal' : ''}`}
+								class={`btn btn-ghost btn-icon ${speak.compareLeft === take.id ? 'bg-highlight-soft font-semibold text-ink' : ''}`}
 								aria-label="Set A for comparison"
 								aria-pressed={speak.compareLeft === take.id}
 								title="Set A"
@@ -142,7 +144,7 @@
 							</button>
 							<button
 								type="button"
-								class={`btn btn-ghost btn-icon ${speak.compareRight === take.id ? 'text-signal' : ''}`}
+								class={`btn btn-ghost btn-icon ${speak.compareRight === take.id ? 'bg-highlight-soft font-semibold text-ink' : ''}`}
 								aria-label="Set B for comparison"
 								aria-pressed={speak.compareRight === take.id}
 								title="Set B"
@@ -158,7 +160,10 @@
 								title="Favourite"
 								onclick={() => void speak.toggleFavorite(take)}
 							>
-								<Star class={`size-3.5 ${take.favorite ? 'text-signal' : ''}`} aria-hidden="true" />
+								<Star
+									class={`size-3.5 ${take.favorite ? 'bg-highlight-soft font-semibold text-ink' : ''}`}
+									aria-hidden="true"
+								/>
 							</button>
 							<button
 								type="button"

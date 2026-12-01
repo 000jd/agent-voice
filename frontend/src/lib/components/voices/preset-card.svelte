@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Play from '@lucide/svelte/icons/play';
+	import { resolve } from '$app/paths';
 	import Monogram from '#lib/components/common/monogram.svelte';
 	import type { PresetVoice } from '#lib/api/types.js';
 
@@ -26,11 +27,11 @@
 	);
 </script>
 
-<article class="card flex flex-col p-3" data-testid={`preset-card-${preset.presetId}`}>
-	<div class="flex items-start gap-2.5">
-		<Monogram name={preset.displayName} kind="preset" />
+<article class="card flex h-full flex-col p-4" data-testid={`preset-card-${preset.presetId}`}>
+	<div class="flex items-center gap-2.5">
+		<Monogram name={preset.displayName} kind="preset" size="lg" />
 		<div class="min-w-0 flex-1">
-			<h3 class="truncate text-[13px] leading-5 font-medium text-ink">{preset.displayName}</h3>
+			<h3 class="truncate text-[15px] leading-5 font-semibold text-ink">{preset.displayName}</h3>
 			<p class="truncate text-[11px] text-ink-secondary">Preset · {preset.speaker}</p>
 		</div>
 		<span
@@ -51,19 +52,17 @@
 		<button
 			type="button"
 			class="btn btn-sm flex-1"
-			disabled={previewing || availability === 'unavailable'}
+			disabled={previewing || availability !== 'ready'}
 			onclick={onpreview}
 		>
 			<Play class="size-3" aria-hidden="true" />
 			{previewing ? 'Rendering…' : 'Preview'}
 		</button>
-		<button
-			type="button"
-			class="btn btn-sm btn-primary flex-1"
-			disabled={availability === 'unavailable'}
-			onclick={onuse}
-		>
-			Use in Speak
-		</button>
+		{#if availability === 'ready'}
+			<button type="button" class="btn btn-sm btn-quiet flex-1" onclick={onuse}>Use in Speak</button
+			>
+		{:else}
+			<a class="btn btn-sm btn-quiet flex-1" href={resolve('models')}>Open Models</a>
+		{/if}
 	</div>
 </article>

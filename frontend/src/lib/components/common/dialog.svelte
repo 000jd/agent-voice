@@ -44,10 +44,12 @@
 			}`}
 		>
 			<header
-				class="flex shrink-0 items-start justify-between gap-4 border-b border-rule px-5 py-3.5"
+				class="flex shrink-0 items-start justify-between gap-4 border-b border-rule-strong px-5 py-4"
 			>
 				<div class="min-w-0">
-					<Dialog.Title class="text-[15px] leading-6 font-semibold text-ink">{title}</Dialog.Title>
+					<Dialog.Title class="text-[20px] leading-6 font-semibold tracking-[-0.035em] text-ink"
+						>{title}</Dialog.Title
+					>
 					{#if description}
 						<Dialog.Description class="mt-0.5 text-[12px] leading-5 text-ink-secondary">
 							{description}
@@ -68,12 +70,12 @@
 					<X class="size-4" aria-hidden="true" />
 				</button>
 			</header>
-			<div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+			<div class="min-h-0 flex-1 overflow-y-auto bg-surface px-5 py-4">
 				{@render children()}
 			</div>
 			{#if footer}
 				<footer
-					class="flex shrink-0 items-center justify-end gap-2 border-t border-rule bg-panel px-5 py-3"
+					class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-rule bg-panel px-5 py-3"
 				>
 					{@render footer()}
 				</footer>

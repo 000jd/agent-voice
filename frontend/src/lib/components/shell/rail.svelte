@@ -24,40 +24,42 @@
 
 <nav
 	aria-label="Studio sections"
-	class="shrink-0 border-rule-strong bg-panel max-md:order-last max-md:border-t md:h-dvh md:border-r"
+	class="shrink-0 border-rule-strong bg-panel max-md:order-last max-md:border-t max-md:pb-[env(safe-area-inset-bottom)] md:h-dvh md:border-r"
 >
 	<!-- Desktop rail: 224px expanded, 64px collapsed. -->
 	<div
-		class={`hidden h-full flex-col md:flex ${collapsed ? 'w-16' : 'w-[224px]'}`}
+		class={`hidden h-full flex-col md:flex ${collapsed ? 'w-[64px]' : 'w-[224px]'}`}
 		data-testid="rail"
 	>
 		<a
 			href={hrefFor('speak')}
-			class="flex h-16 shrink-0 items-center gap-2.5 border-b border-rule-strong px-3 focus-visible:outline-offset-[-2px]"
+			class="flex h-[64px] shrink-0 items-center gap-3 border-b border-rule-strong px-[14px] focus-visible:outline-offset-[-2px]"
 			aria-label="agent-voice Studio"
 		>
 			<span
-				class="flex size-8 shrink-0 items-center justify-center border border-rule-strong bg-signal text-on-signal shadow-[2px_2px_0_var(--rule-strong)]"
+				class="flex size-8 shrink-0 items-center justify-center rounded-control border border-rule-strong bg-signal text-on-signal"
 				aria-hidden="true"
 			>
 				<AudioLines class="size-4" />
 			</span>
 			{#if !collapsed}
-				<span class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">
-					agent-voice
+				<span class="min-w-0">
+					<span class="block truncate text-[16px] leading-5 font-semibold tracking-[-0.045em]"
+						>agent-voice</span
+					>
+					<span class="metric block text-[10px] leading-3 text-ink-muted">Studio</span>
 				</span>
-				<span class="metric ml-auto text-[10px] text-ink-muted">studio</span>
 			{/if}
 		</a>
 
-		<ul class="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+		<ul class="flex flex-1 flex-col gap-1.5 overflow-y-auto p-3">
 			{#each items as item (item.href)}
 				<li>
 					<a
 						href={item.href}
 						aria-current={item.active ? 'page' : undefined}
 						title={collapsed ? item.label : undefined}
-						class={`flex h-9 items-center gap-2.5 rounded-control border px-2.5 text-[13px] transition-colors ${
+						class={`flex h-11 items-center gap-3 rounded-control border px-3 text-[14px] transition-colors ${
 							item.active
 								? 'border-rule-strong bg-highlight font-semibold text-on-highlight shadow-[2px_2px_0_var(--rule-strong)]'
 								: 'border-transparent text-ink-secondary hover:border-rule hover:bg-surface-hover hover:text-ink'
@@ -73,7 +75,7 @@
 		<div class="shrink-0 border-t border-rule p-2">
 			<button
 				type="button"
-				class="btn btn-ghost btn-sm w-full justify-start gap-2"
+				class="btn btn-ghost btn-sm w-full gap-2 {collapsed ? 'justify-center' : 'justify-start'}"
 				aria-label={collapsed ? 'Expand navigation rail' : 'Collapse navigation rail'}
 				onclick={() => (collapsed = !collapsed)}
 			>
@@ -87,14 +89,13 @@
 		</div>
 	</div>
 
-	<!-- Mobile rail: six 48px targets, two rows, nothing hidden. -->
-	<ul class="grid h-[96px] grid-cols-3 md:hidden">
+	<ul class="grid grid-cols-4 sm:grid-cols-7 md:hidden">
 		{#each items as item (item.href)}
-			<li class="min-w-0 border-t border-rule">
+			<li class="min-w-0 border-r border-b border-rule last:border-r-0">
 				<a
 					href={item.href}
 					aria-current={item.active ? 'page' : undefined}
-					class={`flex h-full min-h-11 flex-col items-center justify-center gap-1 text-[12px] ${
+					class={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 px-1 text-[12px] ${
 						item.active ? 'bg-highlight font-semibold text-on-highlight' : 'text-ink-secondary'
 					}`}
 				>

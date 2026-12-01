@@ -39,7 +39,7 @@
 		type="button"
 		class="btn btn-ghost btn-icon shrink-0"
 		aria-label={playing ? 'Pause' : `Play ${title}`}
-		disabled={item.status === 'failed'}
+		disabled={!item.audioUrl}
 		onclick={() => {
 			if (playing) player.toggle();
 			else library.playHistory(item);
@@ -65,9 +65,13 @@
 			class="btn btn-ghost btn-icon"
 			aria-label={item.favorite ? 'Remove favourite' : 'Favourite'}
 			aria-pressed={item.favorite}
+			disabled={library.busyId === item.id}
 			onclick={() => void library.toggleFavorite(item)}
 		>
-			<Star class={`size-3.5 ${item.favorite ? 'text-signal' : ''}`} aria-hidden="true" />
+			<Star
+				class={`size-3.5 ${item.favorite ? 'fill-highlight text-ink' : ''}`}
+				aria-hidden="true"
+			/>
 		</button>
 		<button
 			type="button"

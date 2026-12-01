@@ -148,15 +148,16 @@
 {/snippet}
 
 <div class="h-full overflow-y-auto">
-	<div class="mx-auto w-full max-w-[1100px] px-4 py-4 md:px-6">
-		<div class="flex flex-wrap items-center gap-2">
-			<p class="text-[12px] text-ink-secondary">
-				{tts.length} text-to-speech · {asr.length} recognition · manifests under the engines directory
-			</p>
+	<div class="sheet max-w-[1200px]">
+		<div class="sheet-heading">
+			<div>
+				<h2>Engine rack</h2>
+				<p>Manage the engines that generate speech and transcribe recordings.</p>
+			</div>
 			<div class="ml-auto flex items-center gap-2">
 				<button
 					type="button"
-					class="btn btn-sm btn-ghost"
+					class="btn"
 					onclick={() => {
 						void studio.refreshCatalog();
 						void loadMutationSetting();
@@ -167,7 +168,7 @@
 				</button>
 				<button
 					type="button"
-					class="btn btn-sm"
+					class="btn"
 					disabled={studio.unloading}
 					onclick={() => (unloadOpen = true)}
 				>
@@ -200,6 +201,12 @@
 			</div>
 		{/if}
 
+		{#if studio.catalogError}
+			<div class="mt-4">
+				<ErrorNotice error={studio.catalogError} onRetry={() => void studio.refreshCatalog()} />
+			</div>
+		{/if}
+
 		{#if studio.catalogLoading && studio.engines.length === 0}
 			<div class="mt-4 grid gap-3 lg:grid-cols-2">
 				{#each Array.from({ length: 2 }, (_, index) => index) as index (index)}
@@ -210,7 +217,7 @@
 					</div>
 				{/each}
 			</div>
-		{:else if studio.engines.length === 0}
+		{:else if !studio.catalogError && studio.engines.length === 0}
 			<div class="mt-4">
 				<EmptyState
 					title="No engine manifests found"
@@ -222,12 +229,12 @@
 					</button>
 				</EmptyState>
 			</div>
-		{:else}
-			<section class="mt-4" aria-labelledby="models-tts">
-				<h2 id="models-tts" class="mb-2 text-[13px] font-medium text-ink">
+		{:else if studio.engines.length > 0}
+			<section class="mt-6" aria-labelledby="models-tts">
+				<h2 id="models-tts" class="section-heading mb-3">
 					Text to speech <span class="metric text-[11px] text-ink-muted">{tts.length}</span>
 				</h2>
-				<div class="grid items-start gap-3 xl:grid-cols-2">
+				<div class="grid items-start gap-4 xl:grid-cols-2">
 					{#each tts as engine (engine.id)}
 						<EnginePanel
 							{engine}
@@ -244,10 +251,10 @@
 			</section>
 
 			<section class="mt-6" aria-labelledby="models-asr">
-				<h2 id="models-asr" class="mb-2 text-[13px] font-medium text-ink">
+				<h2 id="models-asr" class="section-heading mb-3">
 					Speech recognition <span class="metric text-[11px] text-ink-muted">{asr.length}</span>
 				</h2>
-				<div class="grid items-start gap-3 xl:grid-cols-2">
+				<div class="grid items-start gap-4 xl:grid-cols-2">
 					{#each asr as engine (engine.id)}
 						<EnginePanel
 							{engine}
@@ -268,10 +275,8 @@
 			<section class="mt-6 border-t border-rule pt-3">
 				<h2 class="text-[12px] font-medium text-ink-secondary">Licences and downloads</h2>
 				<p class="mt-1 max-w-[80ch] text-[11px] leading-4 text-ink-muted">
-					The daemon does not expose a licence field, so this screen never invents one. Each model
-					row shows the exact repository it would fetch from; check that model card for its terms
-					before downloading. A weight download only starts after you confirm it here, and the
-					daemon writes an audit line for every install or download.
+					Check the repository listed on each model for its licence terms before downloading
+					weights.
 				</p>
 			</section>
 		{/if}

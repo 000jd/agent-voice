@@ -38,11 +38,11 @@
 	}
 </script>
 
-<article class="card flex flex-col p-3" data-testid={`voice-card-${voice.id}`}>
+<article class="card flex h-full flex-col p-4" data-testid={`voice-card-${voice.id}`}>
 	<div class="flex items-start gap-2.5">
-		<Monogram name={voice.name} />
+		<Monogram name={voice.name} size="lg" />
 		<div class="min-w-0 flex-1">
-			<h3 class="truncate text-[13px] leading-5 font-medium text-ink">{voice.name}</h3>
+			<h3 class="truncate text-[15px] leading-5 font-semibold text-ink">{voice.name}</h3>
 			<p class="truncate text-[11px] text-ink-secondary">
 				{voiceKindLabel(voice)} · {voiceLanguageLabel(voice)}
 			</p>

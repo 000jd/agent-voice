@@ -16,49 +16,34 @@
 	import { toasts } from '#lib/stores/toasts.svelte.js';
 	import {
 		PREVIEW_TEXT,
+		filterPresets,
+		filterVoices,
 		presetAvailability,
-		uniquePresets,
 		voiceCompatibility,
 		voiceKindLabel
 	} from '#lib/voices.js';
 
+	let { onselect }: { onselect: () => void } = $props();
 	let query = $state('');
 	let previewingId = $state<string | null>(null);
 
 	const needle = $derived(query.trim().toLowerCase());
 
 	const voiceRows = $derived(
-		studio.voices
-			.filter((voice) => {
-				if (!needle) return true;
-				return (
-					voice.name.toLowerCase().includes(needle) ||
-					voice.language.toLowerCase().includes(needle) ||
-					voice.refText.toLowerCase().includes(needle)
-				);
-			})
-			.map((voice) => ({
-				voice,
-				selected: speak.config.voiceId === voice.id,
-				compatible: voiceCompatibility(voice, studio.engines) !== null
-			}))
+		filterVoices(studio.voices, 'all', needle).map((voice) => ({
+			voice,
+			selected: speak.config.voiceId === voice.id,
+			compatible: voiceCompatibility(voice, studio.engines) !== null
+		}))
 	);
 
 	const presetRows = $derived(
-		uniquePresets(studio.presets)
-			.filter((preset) => {
-				if (!needle) return true;
-				return (
-					preset.displayName.toLowerCase().includes(needle) ||
-					preset.engineId.toLowerCase().includes(needle) ||
-					preset.modelAlias.toLowerCase().includes(needle)
-				);
-			})
-			.map((preset) => ({
-				preset,
-				selected: speak.config.presetId === preset.presetId,
-				availability: presetAvailability(studio.engines, preset)
-			}))
+		filterPresets(studio.presets, 'preset', needle).map((preset) => ({
+			preset,
+			selected:
+				speak.config.engineId === preset.engineId && speak.config.speaker === preset.speaker,
+			availability: presetAvailability(studio.engines, preset)
+		}))
 	);
 
 	function voiceMeta(voice: VoiceSummary): string {
@@ -96,7 +81,8 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-	<div class="shrink-0 p-2">
+	<div class="work-heading shrink-0"><h2>Voice picker</h2></div>
+	<div class="shrink-0 p-3">
 		<div class="relative">
 			<Search
 				class="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-ink-muted"
@@ -113,7 +99,7 @@
 		</div>
 	</div>
 
-	<div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+	<div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
 		<section aria-labelledby="picker-your-voices">
 			<h2
 				id="picker-your-voices"
@@ -140,10 +126,15 @@
 							<button
 								type="button"
 								class={`flex min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 py-1.5 text-left ${
-									row.selected ? 'bg-signal-soft ring-1 ring-signal' : 'hover:bg-surface-hover'
+									row.selected
+										? 'bg-highlight-soft ring-1 ring-rule-strong ring-inset'
+										: 'hover:bg-surface-hover'
 								}`}
 								aria-pressed={row.selected}
-								onclick={() => speak.selectVoice(row.voice)}
+								onclick={() => {
+									speak.selectVoice(row.voice);
+									onselect();
+								}}
 							>
 								<Monogram name={row.voice.name} size="sm" />
 								<span class="min-w-0 flex-1">
@@ -158,7 +149,7 @@
 							</button>
 							<button
 								type="button"
-								class="btn btn-ghost btn-icon shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+								class="btn btn-ghost btn-icon shrink-0"
 								aria-label={`Preview ${row.voice.name}`}
 								disabled={previewingId === row.voice.id}
 								onclick={() => void previewVoiceItem(row.voice)}
@@ -180,7 +171,7 @@
 			</h2>
 			{#if presetRows.length === 0}
 				<p class="px-1 py-2 text-[12px] leading-4 text-ink-muted">
-					No preset speakers are declared by the installed engines.
+					{needle ? 'No presets match this search.' : 'No preset speakers are available.'}
 				</p>
 			{:else}
 				<ul class="space-y-0.5">
@@ -189,26 +180,34 @@
 							<button
 								type="button"
 								class={`flex min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 py-1.5 text-left ${
-									row.selected ? 'bg-signal-soft ring-1 ring-signal' : 'hover:bg-surface-hover'
+									row.selected
+										? 'bg-highlight-soft ring-1 ring-rule-strong ring-inset'
+										: 'hover:bg-surface-hover'
 								}`}
 								aria-pressed={row.selected}
-								disabled={row.availability === 'unavailable'}
-								onclick={() => speak.selectPreset(row.preset)}
+								disabled={row.availability !== 'ready'}
+								onclick={() => {
+									speak.selectPreset(row.preset);
+									onselect();
+								}}
 							>
 								<Monogram name={row.preset.displayName} size="sm" kind="preset" />
 								<span class="min-w-0 flex-1">
 									<span class="block truncate text-[12px] text-ink">{row.preset.displayName}</span>
 									<span class="block truncate text-[12px] text-ink-muted">
-										{row.preset.engineId} · {row.preset.speaker}
+										{row.preset.engineId}{row.availability === 'needs-download'
+											? ' · Needs download'
+											: row.availability === 'unavailable'
+												? ' · Unavailable'
+												: ''}
 									</span>
 								</span>
 							</button>
 							<button
 								type="button"
-								class="btn btn-ghost btn-icon shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+								class="btn btn-ghost btn-icon shrink-0"
 								aria-label={`Preview ${row.preset.displayName}`}
-								disabled={previewingId === row.preset.presetId ||
-									row.availability === 'unavailable'}
+								disabled={previewingId === row.preset.presetId || row.availability !== 'ready'}
 								onclick={() => void previewPresetItem(row.preset)}
 							>
 								<Play class="size-3" aria-hidden="true" />
@@ -220,7 +219,7 @@
 		</section>
 	</div>
 
-	<div class="shrink-0 border-t border-rule p-2">
+	<div class="shrink-0 border-t border-rule p-3">
 		<button
 			type="button"
 			class="btn btn-sm w-full justify-start gap-1.5"

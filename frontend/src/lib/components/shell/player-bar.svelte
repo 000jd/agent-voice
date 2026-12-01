@@ -5,6 +5,7 @@
 	import Play from '@lucide/svelte/icons/play';
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import X from '@lucide/svelte/icons/x';
+	import PlayerChapters from '#lib/components/shell/player-chapters.svelte';
 	import Waveform from '#lib/components/common/waveform.svelte';
 	import { formatClock } from '#lib/format.js';
 	import { getPlayer } from '#lib/stores/player.svelte.js';
@@ -16,12 +17,12 @@
 {#if player.clip}
 	<section
 		data-testid="player-bar"
-		class="player-surface flex h-24 shrink-0 items-center gap-3 border-t px-3 md:px-4"
+		class="player-surface grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t px-3 py-2 md:grid-cols-[auto_minmax(110px,180px)_minmax(0,1fr)_auto] md:px-5 md:py-3"
 		aria-label="Player"
 	>
 		<button
 			type="button"
-			class="flex size-10 shrink-0 items-center justify-center rounded-control border border-player-rule bg-signal text-on-signal transition-colors hover:bg-signal-strong disabled:opacity-60"
+			class="flex size-[44px] shrink-0 items-center justify-center rounded-control border border-player-rule bg-signal text-on-signal transition-colors hover:bg-signal-strong disabled:opacity-60"
 			aria-label={player.playing ? 'Pause audio' : 'Play audio'}
 			onclick={() => player.toggle()}
 		>
@@ -34,23 +35,23 @@
 			{/if}
 		</button>
 
-		<div class="w-[132px] min-w-0 shrink-0 md:w-[188px]">
-			<p data-testid="player-title" class="truncate text-[12px] font-medium text-player-ink">
+		<div class="min-w-0">
+			<p data-testid="player-title" class="truncate text-[13px] font-semibold text-player-ink">
 				{player.clip.title}
 			</p>
 			<p class="truncate text-[11px] text-player-muted">{player.clip.subtitle}</p>
 			<p class="metric hidden text-[10px] text-player-muted md:block">
-				{player.clip.cached ? 'cache hit' : 'rendered'} · {player.clip.format}
+				{player.clip.format.toUpperCase()}{player.clip.cached ? ' · Cache hit' : ''}
 			</p>
 		</div>
 
-		<div class="min-w-0 flex-1">
-			<div class="mb-0.5 flex items-center justify-between">
+		<div class="col-span-full row-start-2 min-w-0 md:col-span-1 md:row-auto">
+			<div class="mb-0.5 flex items-center justify-between gap-2">
 				<span data-testid="player-time" class="metric text-[11px] text-player-muted">
 					{formatClock(player.currentTime)} / {formatClock(player.duration)}
 				</span>
-				<span class="metric text-[10px] text-player-muted">
-					{player.clip.engineId} · {player.clip.modelAlias}
+				<span class="metric hidden truncate text-[11px] text-player-muted lg:block">
+					{player.clip.modelAlias}
 				</span>
 			</div>
 			<Waveform
@@ -58,6 +59,7 @@
 				progress={player.progress}
 				currentTime={player.currentTime}
 				duration={player.duration}
+				markers={player.clip.chapters?.chapters.map((chapter) => chapter.time_sec)}
 				onSeek={(ratio: number) => player.seek(ratio)}
 			/>
 			{#if player.error}
@@ -66,8 +68,13 @@
 		</div>
 
 		<div class="flex shrink-0 items-center gap-1">
+			{#if player.clip.chapterTarget}
+				{#key player.clip.chapterTarget.kind + player.clip.chapterTarget.id}
+					<PlayerChapters target={player.clip.chapterTarget} />
+				{/key}
+			{/if}
 			<select
-				class="select metric hidden h-7 w-[68px] text-[11px] sm:block"
+				class="select metric h-7 w-[62px] text-[11px]"
 				aria-label="Playback speed"
 				value={String(player.rate)}
 				onchange={(event) => player.setRate(Number(event.currentTarget.value))}
@@ -76,7 +83,7 @@
 					<option value={rate}>{rate}×</option>
 				{/each}
 			</select>
-			<div class="hidden items-center gap-1 xl:flex">
+			<div class="hidden items-center gap-1 2xl:flex">
 				<Volume2 class="size-3.5 text-player-muted" aria-hidden="true" />
 				<input
 					class="h-1 w-16 cursor-pointer"

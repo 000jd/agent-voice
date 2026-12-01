@@ -2,7 +2,7 @@
 
 # agent-voice
 
-**Headless, local-first, multi-engine voice cloning, speech synthesis and transcription server for AI agents.** An optional static Studio SPA ships at `/ui`; the core daemon remains headless and Node-free.
+**Local speech studio and daemon for voice cloning, narration, transcription, and dubbing.** Work in the [browser Studio](#browser-studio) or automate the same workflows over MCP and HTTP.
 
 [![Release](https://img.shields.io/badge/release-v0.7.0-blue)](CHANGELOG.md)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](pyproject.toml)
@@ -16,20 +16,18 @@
 > MPS, AMD ROCm and Windows are **experimental/unverified** — see the
 > [device support matrix](#device-support).
 
-An agent asks for speech over MCP or HTTP; `agent-voice` keeps the GPU idle until
-something actually needs it, routes the request to an isolated engine subprocess,
-and returns a file path or a PCM stream. No desktop app, no web UI, no base64 blobs
-in tool results. Most local TTS servers are built for humans — a window, a waveform,
-a "Generate" button. Agents need deterministic caching, honest error codes, a GPU
-that is genuinely free when idle, and tools that return compact JSON. Since v0.5.0
-the same plugin system also runs **speech recognition**, so an agent can watch a
-video, read it, and re-voice it.
+Studio runs in the browser at `/ui`. Write and save scripts, render multi-speaker
+narration, review audio, edit subtitles, and dub video with translated lines.
+The Python daemon keeps the GPU free between jobs, routes requests to isolated
+engine subprocesses, and serves the packaged Studio without a Node.js runtime.
+Agents get compact JSON, artifact paths, or PCM streams through the same daemon.
 
 ## At a glance
 
 | | |
 |---|---|
 | **Daemon** | FastAPI + FastMCP, Python 3.12, core venv installs **no torch** |
+| **Browser Studio** | Saved scripts, batch narration, voice cloning and design, chapter markers, subtitle editing, and dubbing |
 | **Engines** | `mock` (CPU tone generator), `kokoro` (82M TTS, **CPU default**), `qwen3_tts` (official), `qwen3_tts_fast` (CUDA graphs), `phonon` (ASR, **CPU default**), `mock_asr` (ASR, no deps) |
 | **Kinds** | `kind: tts` speaks, `kind: asr` listens; `device: cpu` engines never take the GPU slot |
 | **Devices** | `auto` · `cpu` · `cuda` · `mps` · `rocm`, per engine — `AGENT_VOICE_DEVICES`, or `engines install <id> --device` to pick the lock root |
@@ -500,17 +498,27 @@ answer `transcribe`; `device: cpu` engines skip the GPU slot entirely. See
 [docs/engines.md](docs/engines.md) and
 [engines/ADDING_AN_ENGINE.md](engines/ADDING_AN_ENGINE.md).
 
-## Web UI (preview)
+## Browser Studio
 
 The packaged Svelte 5 + SvelteKit 3 Studio lives in [`frontend/`](frontend/) and is
 served by the daemon at `/ui` from release package data. It is a REST client of the
 same daemon; Python users never need Node or Bun to install or run `agent-voice`.
 `agent-voice serve --no-ui` or `AGENT_VOICE_UI=off` disables it.
 
-The current preview has working **Speak**, **Voices**, **Models & Engines**,
-**Transcribe**, **History** and **Settings** screens, plus a docked audio player with a
-real decoded waveform. The v0.7 backend adds voice drafts, persistent history/captures,
-voice previews, SSE job progress and settings. Development only:
+- **Speak** autosaves named scripts, renders multi-speaker batches, and retries
+  individual lines using cached audio for the other lines.
+- **Voices** previews presets, clones voices from samples, and auditions voice
+  designs.
+- **Transcribe** records or uploads audio and video, edits timed subtitle cues,
+  and exports SRT or VTT.
+- **Dubbing** saves projects with the source transcript and editable translations.
+  Choose a voice and render an MP4, then reopen the project for revisions.
+- **Library** keeps recordings and transcripts searchable. The docked player adds
+  chapter markers to saved recordings.
+- **Models** and **Settings** show engine availability, manage model weights, and
+  provide diagnostics and daemon preferences.
+
+For frontend development:
 
 ```bash
 cd frontend
@@ -522,8 +530,8 @@ bun run dev             # http://127.0.0.1:5173/ui/ (proxies to :8000)
 See [frontend/README.md](frontend/README.md) for the dev-key proxy rule, scripts and
 the static serving contract; [docs/frontend/design-system.md](docs/frontend/design-system.md)
 for the visual system and anti-slop rules; and
-[docs/frontend/architecture.md](docs/frontend/architecture.md) for the future `/ui`
-mount and package-data plan.
+[docs/frontend/architecture.md](docs/frontend/architecture.md) for the `/ui`
+mount and package-data layout.
 
 ## Security & consent
 

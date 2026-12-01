@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "agent-voice"
 version = "0.7.0"
-description = "Headless-first multi-engine voice cloning, speech synthesis and transcription server for AI agents, with a packaged local Studio"
+description = "Local speech studio and daemon for voice cloning, narration, transcription, and dubbing. Browser UI, MCP, and HTTP."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = "MIT"

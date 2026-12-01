@@ -236,7 +236,11 @@
 						</button>
 					</div>
 				</div>
-				<button type="button" class="btn btn-sm btn-ghost" onclick={() => clone.reset()}>
+				<button
+					type="button"
+					class="btn btn-sm btn-ghost"
+					onclick={() => void clone.replaceSample()}
+				>
 					Replace the sample
 				</button>
 			{/if}

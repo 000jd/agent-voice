@@ -8,7 +8,8 @@
 		duration = 0,
 		onSeek,
 		label = 'Seek audio',
-		height = 'md'
+		height = 'md',
+		markers = []
 	}: {
 		peaks: number[];
 		progress: number;
@@ -17,6 +18,7 @@
 		onSeek: (ratio: number) => void;
 		label?: string;
 		height?: 'sm' | 'md';
+		markers?: readonly number[];
 	} = $props();
 
 	const BARS = 88;
@@ -100,6 +102,15 @@
 				/>
 			{/each}
 		</svg>
+	{/if}
+	{#if duration > 0}
+		{#each markers as seconds, index (index)}
+			<span
+				class="pointer-events-none absolute top-0 h-2 w-[2px] bg-highlight"
+				style:left={`${clamp(seconds / duration, 0, 1) * 100}%`}
+				aria-hidden="true"
+			></span>
+		{/each}
 	{/if}
 	<div
 		class="pointer-events-none absolute top-0 bottom-0 w-px bg-signal"

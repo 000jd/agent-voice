@@ -57,6 +57,7 @@ try {
 		['/ui/', 200, 'text/html'],
 		['/ui/speak', 200, 'text/html'],
 		['/ui/voices', 200, 'text/html'],
+		['/ui/dubbing', 200, 'text/html'],
 		['/ui/_app/version.json', 200, 'application/json'],
 		['/ui/_app/missing.js', 404, null]
 	];

@@ -106,6 +106,7 @@ export class Player {
 
 	async play(clip: ClipSummary): Promise<void> {
 		if (this.clip?.id === clip.id && this.audio) {
+			this.clip = clip;
 			if (!this.playing) await this.start();
 			return;
 		}

@@ -6,6 +6,7 @@ const routes = [
 	['Speak', '/ui/speak'],
 	['Voices', '/ui/voices'],
 	['Transcribe', '/ui/transcribe'],
+	['Dubbing', '/ui/dubbing'],
 	['Library', '/ui/library'],
 	['Models', '/ui/models'],
 	['Settings', '/ui/settings']

@@ -1,12 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { wavBuffer } from './fixtures.js';
 
-const out = '../docs/frontend/screenshots';
+const out = '/tmp/agent-voice-qa/screenshots';
 const routes = [
 	{ name: 'speak', path: '/ui/speak', title: 'Speak' },
 	{ name: 'voices', path: '/ui/voices', title: 'Voices' },
 	{ name: 'transcribe', path: '/ui/transcribe', title: 'Transcribe' },
+	{ name: 'dubbing', path: '/ui/dubbing', title: 'Dubbing' },
 	{ name: 'library', path: '/ui/library', title: 'Library' },
 	{ name: 'models', path: '/ui/models', title: 'Models' },
 	{ name: 'settings', path: '/ui/settings', title: 'Settings' }
@@ -109,30 +111,22 @@ test('captures empty and populated screens at every viewport', async ({ page, re
 	const dialog = page.getByRole('dialog', { name: 'Clone a voice' });
 	await expect(dialog).toBeVisible();
 	await page.screenshot({ path: `${out}/clone-dialog-1-sample.png`, animations: 'disabled' });
+	const upload = page.waitForResponse(
+		(response) =>
+			new URL(response.url()).pathname === '/v1/voice-drafts' &&
+			response.request().method() === 'POST',
+		{ timeout: 20_000 }
+	);
 	await dialog.locator('#clone-file').setInputFiles({
 		name: 'visual-clone.wav',
 		mimeType: 'audio/wav',
-		buffer: (() => {
-			const rate = 16000;
-			const seconds = 4;
-			const buffer = Buffer.alloc(44 + rate * seconds * 2);
-			buffer.write('RIFF', 0);
-			buffer.writeUInt32LE(36 + rate * seconds * 2, 4);
-			buffer.write('WAVE', 8);
-			buffer.write('fmt ', 12);
-			buffer.writeUInt32LE(16, 16);
-			buffer.writeUInt16LE(1, 20);
-			buffer.writeUInt16LE(1, 22);
-			buffer.writeUInt32LE(rate, 24);
-			buffer.writeUInt32LE(rate * 2, 28);
-			buffer.writeUInt16LE(2, 32);
-			buffer.writeUInt16LE(16, 34);
-			buffer.write('data', 36);
-			buffer.writeUInt32LE(rate * seconds * 2, 40);
-			return buffer;
-		})()
+		buffer: wavBuffer()
 	});
-	await dialog.getByRole('button', { name: 'Check and trim', exact: true }).click();
+	const result = await upload;
+	expect(result.status(), result.ok() ? undefined : await result.text()).toBe(201);
+	const check = dialog.getByRole('button', { name: 'Check and trim', exact: true });
+	await expect(check).toBeEnabled({ timeout: 20_000 });
+	await check.click();
 	await expect(dialog.locator('#clone-transcript')).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: `${out}/clone-dialog-2-review.png`, animations: 'disabled' });
 	await dialog.getByRole('button', { name: 'Continue', exact: true }).click();

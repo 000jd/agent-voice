@@ -1099,6 +1099,8 @@ def mux_video(
     *,
     srt: Path | None = None,
     burn_subtitles: bool = False,
+    source_demuxer: str | None = None,
+    source_duration: float = 3600,
 ) -> bool:
     """Put ``audio`` into ``media``'s container, returning whether video was copied.
 
@@ -1121,7 +1123,12 @@ def mux_video(
     """
     _require_ffmpeg()
     destination.parent.mkdir(parents=True, exist_ok=True)
-    has_video = probe_media(media).has_video
+    from .ingest import input_options
+
+    # Server-staged video has already been probed with the forced demuxer.
+    # Carry the restrictions forward to the final mux.
+    has_video = True if source_demuxer else probe_media(media).has_video
+    source_options = input_options(source_demuxer, source_duration + 0.05) if source_demuxer else []
 
     if burn_subtitles:
         if srt is None:
@@ -1142,6 +1149,7 @@ def mux_video(
             "ffmpeg",
             "-nostdin",
             "-y",
+            *source_options,
             "-i",
             str(media),
             "-i",
@@ -1171,6 +1179,7 @@ def mux_video(
             "ffmpeg",
             "-nostdin",
             "-y",
+            *source_options,
             "-i",
             str(media),
             "-i",
@@ -1198,7 +1207,6 @@ def mux_video(
             f"could not mux the dub into {Path(destination).name}: "
             f"{_ffmpeg_error_tail(result.stderr)}",
             "Check that the source media is decodable and that this ffmpeg build "
-            "provides the aac encoder"
-            + (" and the subtitles filter." if burn_subtitles else "."),
+            "provides the aac encoder" + (" and the subtitles filter." if burn_subtitles else "."),
         )
     return has_video and not burn_subtitles

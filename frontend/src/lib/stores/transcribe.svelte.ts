@@ -13,6 +13,7 @@ import {
 	type CaptureExportFormat
 } from '#lib/api/captures.js';
 import { getModels } from '#lib/api/studio.js';
+import { getServerInfo } from '#lib/api/settings.js';
 import type {
 	ApiErrorPayload,
 	CaptureDetail,
@@ -39,6 +40,7 @@ class TranscribeStore {
 	detailLoading = $state(false);
 	detailError = $state<ApiErrorPayload | null>(null);
 
+	private defaultEngine = $state<string | null>(null);
 	engineId = $state('');
 	modelAlias = $state('');
 	language = $state('auto');
@@ -46,6 +48,7 @@ class TranscribeStore {
 
 	models = $state<ModelSummary[]>([]);
 	modelsLoading = $state(false);
+	modelsError = $state<ApiErrorPayload | null>(null);
 
 	uploading = $state(false);
 	uploadRatio = $state(0);
@@ -59,6 +62,8 @@ class TranscribeStore {
 
 	private task: UploadTask<TranscribeResult> | null = null;
 	private initialised = false;
+	private modelRevision = 0;
+	private detailRevision = 0;
 
 	get asrEngines(): EngineSummary[] {
 		return studio.asrEngines;
@@ -69,7 +74,7 @@ class TranscribeStore {
 	}
 
 	get canTranscribe(): boolean {
-		return this.engineId !== '' && this.modelAlias !== '' && !this.uploading;
+		return this.selectedEngine?.installed === true && this.modelAlias !== '' && !this.uploading;
 	}
 
 	async init(preferredCaptureId: string | null = null): Promise<void> {
@@ -80,23 +85,27 @@ class TranscribeStore {
 			return;
 		}
 		this.initialised = true;
+		const defaults = getServerInfo()
+			.then((info) => info.defaultAsrEngine)
+			.catch(() => '');
+		const revision = this.detailRevision;
+		const [, defaultEngine] = await Promise.all([this.loadCaptures(), defaults]);
+		this.defaultEngine = defaultEngine;
 		this.pickEngine();
-		await Promise.all([this.loadCaptures(), this.loadModels()]);
-		const wanted =
-			(preferredCaptureId && this.captures.some((capture) => capture.id === preferredCaptureId)
-				? preferredCaptureId
-				: null) ??
-			this.selectedId ??
-			this.captures[0]?.id ??
-			null;
+		if (revision !== this.detailRevision) return;
+		const wanted = preferredCaptureId ?? this.selectedId ?? this.captures[0]?.id;
 		if (wanted) await this.select(wanted);
 	}
 
 	async loadModels(): Promise<void> {
 		if (!this.engineId) return;
+		const revision = ++this.modelRevision;
 		this.modelsLoading = true;
+		this.modelsError = null;
 		try {
-			this.models = await getModels(this.engineId);
+			const models = await getModels(this.engineId);
+			if (revision !== this.modelRevision) return;
+			this.models = models;
 			if (!this.models.some((model) => model.alias === this.modelAlias)) {
 				const preferred =
 					this.models.find((model) => model.downloaded && model.isDefault) ??
@@ -105,24 +114,29 @@ class TranscribeStore {
 				this.modelAlias = preferred?.alias ?? '';
 			}
 		} catch (error) {
-			this.listError = describeApiError(error);
+			if (revision === this.modelRevision) this.modelsError = describeApiError(error);
 		} finally {
-			this.modelsLoading = false;
+			if (revision === this.modelRevision) this.modelsLoading = false;
 		}
 	}
 
 	pickEngine(): void {
+		if (this.defaultEngine === null) return;
 		if (this.engineId && this.asrEngines.some((engine) => engine.id === this.engineId)) return;
-		const installed = this.asrEngines.find((engine) => engine.installed) ?? this.asrEngines[0];
+		const installed =
+			this.asrEngines.find((engine) => engine.installed && engine.id === this.defaultEngine) ??
+			this.asrEngines.find((engine) => engine.installed) ??
+			this.asrEngines[0];
 		this.engineId = installed?.id ?? '';
-		const languages = installed?.languages ?? [];
-		this.language = languages.includes('English') ? 'en' : languages[0] ? 'auto' : 'auto';
+		this.language = 'auto';
 		void this.loadModels();
 	}
 
 	async selectEngine(engineId: string): Promise<void> {
 		this.engineId = engineId;
 		this.modelAlias = '';
+		this.models = [];
+		this.language = 'auto';
 		await this.loadModels();
 	}
 
@@ -140,27 +154,31 @@ class TranscribeStore {
 	}
 
 	async select(captureId: string): Promise<void> {
+		const revision = ++this.detailRevision;
 		this.selectedId = captureId;
 		this.detailLoading = true;
+		this.detail = null;
 		this.detailError = null;
+		this.saveError = null;
 		this.dirty = false;
 		try {
-			this.detail = await getCapture(captureId);
+			const detail = await getCapture(captureId);
+			if (revision === this.detailRevision) this.detail = detail;
 		} catch (error) {
-			this.detailError = describeApiError(error);
-			this.detail = null;
+			if (revision === this.detailRevision) this.detailError = describeApiError(error);
 		} finally {
-			this.detailLoading = false;
+			if (revision === this.detailRevision) this.detailLoading = false;
 		}
 	}
 
 	async transcribe(file: File): Promise<boolean> {
+		if (this.uploading) return false;
 		if (!this.canTranscribe) {
 			this.uploadError = {
 				status: 0,
 				code: 'NO_ENGINE',
-				message: 'No ASR engine is installed.',
-				suggestion: 'Install one on Models, then reload this screen.',
+				message: 'Choose an installed recognition engine and model to transcribe.',
+				suggestion: 'Check Settings & export, or install a recognition engine on Models.',
 				correlationId: ''
 			};
 			return false;
@@ -198,24 +216,30 @@ class TranscribeStore {
 	}
 
 	async saveTranscript(text: string, title?: string): Promise<void> {
-		if (!this.detail) return;
+		if (!this.detail || this.saving) return;
+		const captureId = this.detail.id;
+		const revision = this.detailRevision;
 		this.saving = true;
 		this.saveError = null;
 		try {
-			const updated = await patchCapture(this.detail.id, {
+			const updated = await patchCapture(captureId, {
 				transcript: text,
 				...(title !== undefined ? { title } : {})
 			});
-			this.detail = updated;
+			if (revision === this.detailRevision) {
+				this.detail = updated;
+				this.dirty = false;
+			}
 			this.captures = this.captures.map((capture) =>
 				capture.id === updated.id
 					? { ...capture, transcript: updated.transcript, title: updated.title }
 					: capture
 			);
-			this.dirty = false;
 			toasts.success('Transcript saved', 'The capture was updated on disk.');
 		} catch (error) {
-			this.saveError = describeApiError(error);
+			const failure = describeApiError(error);
+			if (revision === this.detailRevision) this.saveError = failure;
+			else toasts.error('Could not save the transcript', failure.message);
 		} finally {
 			this.saving = false;
 		}
@@ -268,8 +292,12 @@ class TranscribeStore {
 			await deleteCapture(captureId);
 			this.captures = this.captures.filter((capture) => capture.id !== captureId);
 			if (this.selectedId === captureId) {
+				this.detailRevision++;
 				this.selectedId = null;
 				this.detail = null;
+				this.detailLoading = false;
+				this.detailError = null;
+				this.dirty = false;
 				const next = this.captures[0];
 				if (next) await this.select(next.id);
 			}

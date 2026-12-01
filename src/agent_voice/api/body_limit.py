@@ -20,6 +20,7 @@ UPLOAD_PATHS = frozenset(
         "/v1/audio/transcriptions",
         "/v1/voice-drafts",
         "/v1/voices/import",
+        "/v1/dubs",
     }
 )
 

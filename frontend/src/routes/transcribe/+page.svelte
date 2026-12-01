@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Download from '@lucide/svelte/icons/download';
+	import ErrorNotice from '#lib/components/common/error-notice.svelte';
+	import ConfirmDialog from '#lib/components/common/confirm-dialog.svelte';
+	import CaptureInput from '#lib/components/transcribe/capture-input.svelte';
 	import Segmented from '#lib/components/common/segmented.svelte';
 	import CloneDialog from '#lib/components/voices/clone-dialog.svelte';
 	import CaptureList from '#lib/components/transcribe/capture-list.svelte';
@@ -13,11 +16,23 @@
 	import type { CaptureExportFormat } from '#lib/api/captures.js';
 
 	let view = $state<'captures' | 'transcript' | 'export'>('transcript');
+	let deleteId = $state<string | null>(null);
+	let deleteOpen = $state(false);
+
+	function requestDelete(id: string): void {
+		deleteId = id;
+		deleteOpen = true;
+	}
+
+	function selectCapture(id: string): void {
+		view = 'transcript';
+		if (id !== transcribe.selectedId || !transcribe.detail) void transcribe.select(id);
+	}
 
 	const views = [
 		{ id: 'captures', label: 'Captures' },
 		{ id: 'transcript', label: 'Transcript' },
-		{ id: 'export', label: 'Export' }
+		{ id: 'export', label: 'Settings & export' }
 	];
 
 	const exportFormats: { id: CaptureExportFormat; label: string }[] = [
@@ -29,13 +44,23 @@
 
 	const languageOptions = $derived(
 		transcribe.selectedEngine && transcribe.selectedEngine.languages.length > 0
-			? ['auto', ...transcribe.selectedEngine.languages.filter((item) => item !== 'Auto')]
+			? [
+					'auto',
+					...transcribe.selectedEngine.languages.filter((item) => item.toLowerCase() !== 'auto')
+				]
 			: ['auto']
 	);
 
 	onMount(() => {
 		if (studio.engines.length === 0) void studio.refreshCatalog();
-		void transcribe.init(page.url.searchParams.get('capture'));
+	});
+
+	$effect(() => {
+		const captureId = page.url.searchParams.get('capture');
+		untrack(() => {
+			if (captureId) view = 'transcript';
+			void transcribe.init(captureId);
+		});
 	});
 
 	$effect(() => {
@@ -45,7 +70,7 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-	<div class="shrink-0 border-b border-rule bg-panel px-3 py-1.5 lg:hidden">
+	<div class="work-tabs">
 		<Segmented
 			items={views}
 			value={view}
@@ -54,28 +79,31 @@
 		/>
 	</div>
 
-	<div class="flex min-h-0 flex-1">
+	<div class="work-layout">
 		<aside
-			class={`${view === 'captures' ? 'flex' : 'hidden'} min-h-0 w-full shrink-0 flex-col border-rule bg-panel lg:flex lg:w-[300px] lg:border-r`}
+			class={`${view === 'captures' ? 'flex' : 'hidden'} work-pane w-full shrink-0 xl:flex xl:w-[clamp(210px,17vw,260px)]`}
 			aria-label="Captures"
 		>
-			<CaptureList />
+			<CaptureList onselect={selectCapture} ondelete={requestDelete} />
 		</aside>
 
 		<section
-			class={`${view === 'transcript' ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-1 flex-col lg:flex`}
+			class={`${view === 'transcript' ? 'flex' : 'hidden'} work-editor xl:flex`}
 			aria-label="Transcript"
 		>
-			<TranscriptEditor />
+			<div class="work-heading shrink-0"><h2>Transcript</h2></div>
+			<CaptureInput />
+			<TranscriptEditor ondelete={requestDelete} />
 		</section>
 
 		<aside
-			class={`${view === 'export' ? 'flex' : 'hidden'} min-h-0 w-full shrink-0 flex-col overflow-y-auto border-rule bg-panel lg:flex lg:w-[290px] lg:border-l`}
+			class={`${view === 'export' ? 'flex' : 'hidden'} work-pane w-full shrink-0 overflow-y-auto xl:flex xl:w-[clamp(225px,19vw,290px)]`}
 			aria-label="Transcription settings and export"
 		>
-			<div class="space-y-3 p-3">
+			<div class="work-heading shrink-0"><h2>Settings & export</h2></div>
+			<div class="space-y-4 p-3 md:p-4">
 				<section class="space-y-2" aria-labelledby="asr-settings">
-					<h2 id="asr-settings" class="text-[12px] font-medium text-ink-secondary">
+					<h2 id="asr-settings" class="text-[13px] font-semibold text-ink">
 						Transcription settings
 					</h2>
 					{#if studio.asrEngines.length === 0}
@@ -115,6 +143,12 @@
 							</select>
 							{#if transcribe.modelsLoading}
 								<p class="text-[11px] text-ink-muted">Reading models…</p>
+							{:else if transcribe.modelsError}
+								<ErrorNotice
+									error={transcribe.modelsError}
+									compact
+									onRetry={() => void transcribe.loadModels()}
+								/>
 							{/if}
 						</div>
 						<div class="space-y-1">
@@ -147,7 +181,7 @@
 
 				{#if transcribe.detail}
 					<section class="border-t border-rule pt-3" aria-labelledby="capture-meta">
-						<h2 id="capture-meta" class="mb-1.5 text-[12px] font-medium text-ink-secondary">
+						<h2 id="capture-meta" class="mb-1.5 text-[13px] font-semibold text-ink">
 							Selected capture
 						</h2>
 						<dl class="metric space-y-1 text-[11px]">
@@ -181,9 +215,7 @@
 					</section>
 
 					<section class="border-t border-rule pt-3" aria-labelledby="capture-export">
-						<h2 id="capture-export" class="mb-1.5 text-[12px] font-medium text-ink-secondary">
-							Export
-						</h2>
+						<h2 id="capture-export" class="mb-1.5 text-[13px] font-semibold text-ink">Export</h2>
 						<div class="grid grid-cols-2 gap-1.5">
 							{#each exportFormats as formatOpt (formatOpt.id)}
 								<button
@@ -205,10 +237,6 @@
 							<Copy class="size-3" aria-hidden="true" />
 							Copy SRT to clipboard
 						</button>
-						<p class="mt-1 text-[11px] leading-4 text-ink-muted">
-							Subtitles are rendered by the daemon from its stored segments, not re-derived in the
-							browser.
-						</p>
 					</section>
 
 					<section class="border-t border-rule pt-3">
@@ -235,3 +263,13 @@
 </div>
 
 <CloneDialog />
+<ConfirmDialog
+	bind:open={deleteOpen}
+	title="Delete capture"
+	message="Remove this recording and its transcript from the Library?"
+	confirmLabel="Delete capture"
+	danger
+	onconfirm={() => {
+		if (deleteId) void transcribe.remove(deleteId);
+	}}
+/>

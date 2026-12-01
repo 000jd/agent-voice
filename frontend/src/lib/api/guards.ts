@@ -1,3 +1,5 @@
+import type { Beat, SavedScript, ScriptSummary, WireSpeech } from './workspace.js';
+import type { ChapterList } from './types.js';
 /**
  * Response guards.
  *
@@ -466,6 +468,7 @@ export function parseHistoryItem(value: unknown): HistoryItem {
 		audioUrl: stringField(record, 'audio_url') ?? '',
 		captureId: stringField(record, 'capture_id'),
 		rerenderable: boolField(record, 'rerenderable'),
+		chapters: record.chapter_list ? parseChapterList(record.chapter_list) : undefined,
 		error: error ? parseErrorPayload(error, 0) : null
 	};
 }
@@ -498,7 +501,8 @@ function parseCaptureSummary(value: unknown): CaptureSummary {
 		source: literal<'upload' | 'path'>(record, 'source', ['upload', 'path'], 'upload'),
 		audioUrl: stringField(record, 'audio_url') ?? '',
 		truncated: boolField(record, 'truncated'),
-		segmentsOmitted: numberField(record, 'segments_omitted') ?? 0
+		segmentsOmitted: numberField(record, 'segments_omitted') ?? 0,
+		chapters: record.chapter_list ? parseChapterList(record.chapter_list) : undefined
 	};
 }
 
@@ -535,7 +539,8 @@ export function parseCaptureDetail(value: unknown): CaptureDetail {
 	return {
 		...parseCaptureSummary(value),
 		segments: asArray(record.segments).map(parseSegment),
-		fullSegmentsAvailable: boolField(record, 'full_segments_available')
+		fullSegmentsAvailable: boolField(record, 'full_segments_available'),
+		subtitleRevision: numberField(record, 'subtitle_revision') ?? 0
 	};
 }
 
@@ -787,7 +792,10 @@ export function parseAuthCheck(value: unknown): AuthCheck {
 export function parseServerInfo(value: unknown): ServerInfo {
 	const endpoint = '/v1/server_info';
 	const record = requireRecord(value, endpoint);
+	const limits = asRecord(record.limits) ?? {};
 	return {
+		maxScriptBeats: numberField(limits, 'max_script_beats') ?? undefined,
+		maxTextChars: numberField(limits, 'max_text_chars') ?? undefined,
 		version: stringField(record, 'version') ?? '',
 		protocolVersion: numberField(record, 'protocol_version') ?? 0,
 		dataDir: stringField(record, 'data_dir') ?? '',
@@ -818,4 +826,171 @@ export function parseMcpConfig(value: unknown): Record<string, unknown> {
 	const record = asRecord(value);
 	if (!record) throw new ApiShapeError('/v1/mcp-config', 'expected a JSON object.');
 	return record;
+}
+
+export function parseChapterList(value: unknown): ChapterList {
+	const endpoint = '/chapters';
+	const record = requireRecord(value, endpoint);
+	return {
+		revision: requireNumber(record, 'revision', endpoint),
+		chapters: asArray(record.chapters).map((value) => {
+			const chapter = requireRecord(value, endpoint);
+			return {
+				title: requireString(chapter, 'title', endpoint),
+				time_sec: requireNumber(chapter, 'time_sec', endpoint)
+			};
+		})
+	};
+}
+
+const AUDIO_FORMATS = ['wav', 'mp3', 'opus', 'flac', 'pcm'] as const;
+const QUALITY_TIERS = ['high', 'fast'] as const;
+
+function parseSavedSpeech(value: unknown): WireSpeech {
+	const record = requireRecord(value, '/v1/scripts');
+	return {
+		text: requireString(record, 'text', '/v1/scripts'),
+		voice: stringField(record, 'voice'),
+		speaker: stringField(record, 'speaker'),
+		engine: stringField(record, 'engine'),
+		model: stringField(record, 'model'),
+		instruct: stringField(record, 'instruct') ?? '',
+		language: stringField(record, 'language') ?? 'Auto',
+		format: literal(record, 'format', AUDIO_FORMATS, 'wav'),
+		quality: literal(record, 'quality', QUALITY_TIERS, 'high'),
+		speed: numberField(record, 'speed') ?? 1,
+		seed: numberField(record, 'seed'),
+		take: numberField(record, 'take'),
+		markup: record.markup !== false,
+		spell_identifiers: boolField(record, 'spell_identifiers'),
+		paragraph_gap_ms: numberField(record, 'paragraph_gap_ms') ?? 0,
+		project: stringField(record, 'project'),
+		pronunciations: recordOfStrings(record, 'pronunciations')
+	};
+}
+
+function parseBeat(value: unknown): Beat {
+	const endpoint = '/v1/scripts';
+	const record = requireRecord(value, endpoint);
+	const speech = parseSavedSpeech(value);
+	return {
+		text: speech.text,
+		voice: speech.voice,
+		speaker: speech.speaker,
+		engine: speech.engine,
+		model: speech.model,
+		instruct: speech.instruct,
+		language: speech.language,
+		speed: speech.speed,
+		take: speech.take,
+		quality: record.quality === null ? null : speech.quality,
+		markup: typeof record.markup === 'boolean' ? record.markup : null,
+		spell_identifiers:
+			typeof record.spell_identifiers === 'boolean' ? record.spell_identifiers : null,
+		paragraph_gap_ms: numberField(record, 'paragraph_gap_ms'),
+		target_duration_sec: numberField(record, 'target_duration_sec'),
+		fit_mode: literal(record, 'fit_mode', ['none', 'atempo', 'pad'], 'none'),
+		pause_after_sec: numberField(record, 'pause_after_sec') ?? 0
+	};
+}
+
+function parseSavedScriptSummary(value: unknown): ScriptSummary {
+	const endpoint = '/v1/scripts';
+	const record = requireRecord(value, endpoint);
+	return {
+		id: requireString(record, 'id', endpoint),
+		title: requireString(record, 'title', endpoint),
+		updated_at: requireNumber(record, 'updated_at', endpoint)
+	};
+}
+
+export function parseSavedScripts(value: unknown): ScriptSummary[] {
+	return asArray(value).map(parseSavedScriptSummary);
+}
+
+export function parseSavedScript(value: unknown): SavedScript {
+	const endpoint = '/v1/scripts';
+	const record = requireRecord(value, endpoint);
+	const batch = requireRecord(record.batch, endpoint);
+	return {
+		...parseSavedScriptSummary(value),
+		revision: requireNumber(record, 'revision', endpoint),
+		speech: parseSavedSpeech(record.speech),
+		batch: {
+			beats: asArray(batch.beats).map(parseBeat),
+			default_voice: stringField(batch, 'default_voice'),
+			engine: stringField(batch, 'engine'),
+			quality: literal(batch, 'quality', QUALITY_TIERS, 'high'),
+			format: literal(batch, 'format', AUDIO_FORMATS, 'wav'),
+			export_srt: batch.export_srt !== false,
+			pronunciations: recordOfStrings(batch, 'pronunciations'),
+			markup: batch.markup !== false,
+			spell_identifiers: boolField(batch, 'spell_identifiers'),
+			paragraph_gap_ms: numberField(batch, 'paragraph_gap_ms') ?? 0,
+			project: stringField(batch, 'project')
+		}
+	};
+}
+
+export function parseBatchResult(value: unknown) {
+	const endpoint = '/v1/agent/script';
+	const record = requireRecord(value, endpoint);
+	return {
+		historyId: requireString(record, 'history_id', endpoint),
+		hasSubtitles: stringField(record, 'srt_path') !== null,
+		beats: asArray(record.beats).map((value) => {
+			const beat = requireRecord(value, endpoint);
+			return {
+				index: requireNumber(beat, 'index', endpoint),
+				startSec: requireNumber(beat, 'start_sec', endpoint),
+				cached: boolField(beat, 'cached')
+			};
+		})
+	};
+}
+
+function parseDubSummary(value: unknown) {
+	const endpoint = '/v1/dubs';
+	const record = requireRecord(value, endpoint);
+	return {
+		id: requireString(record, 'dub_id', endpoint),
+		title: requireString(record, 'title', endpoint),
+		duration: requireNumber(record, 'duration_sec', endpoint)
+	};
+}
+
+export function parseDubProjects(value: unknown) {
+	return asArray(value).map(parseDubSummary);
+}
+
+export function parseDubProject(value: unknown) {
+	const endpoint = '/v1/dubs';
+	const record = requireRecord(value, endpoint);
+	const result = asRecord(record.result);
+	const segments = asArray(record.segments).map(parseSegment);
+	const translations = stringArray(record, 'translations');
+	if (translations.length !== segments.length)
+		throw new ApiShapeError(endpoint, 'missing translations.');
+	return {
+		...parseDubSummary(value),
+		language: stringField(record, 'source_language') ?? '',
+		segments,
+		translations,
+		revision: requireNumber(record, 'revision', endpoint),
+		canClone: boolField(record, 'speaker_reference_available'),
+		result: result
+			? {
+					hasSubtitles: stringField(result, 'srt_path') !== null,
+					cached: numberField(result, 'cached_segments') ?? 0,
+					overflows: asArray(result.overflow_warnings).map((value) => {
+						const warning = requireRecord(value, endpoint);
+						return {
+							index: requireNumber(warning, 'index', endpoint),
+							slot: requireNumber(warning, 'slot_sec', endpoint),
+							audio: requireNumber(warning, 'audio_sec', endpoint)
+						};
+					})
+				}
+			: null
+	};
 }

@@ -278,12 +278,41 @@
         "title": "Body_upload_draft_v1_voice_drafts_post",
         "type": "object"
       },
+      "Body_upload_dub_v1_dubs_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "source_language": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Language"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_dub_v1_dubs_post",
+        "type": "object"
+      },
       "CaptureDetail": {
         "properties": {
           "audio_url": {
             "default": "",
             "title": "Audio Url",
             "type": "string"
+          },
+          "chapter_list": {
+            "$ref": "#/components/schemas/ChapterList"
           },
           "created_at": {
             "title": "Created At",
@@ -344,6 +373,11 @@
             "title": "Source",
             "type": "string"
           },
+          "subtitle_revision": {
+            "default": 0,
+            "title": "Subtitle Revision",
+            "type": "integer"
+          },
           "title": {
             "default": "",
             "title": "Title",
@@ -393,6 +427,33 @@
       },
       "CapturePatchRequest": {
         "properties": {
+          "cues": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SubtitleCue"
+                },
+                "maxItems": 20000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cues"
+          },
+          "subtitle_revision": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle Revision"
+          },
           "title": {
             "anyOf": [
               {
@@ -425,6 +486,9 @@
             "default": "",
             "title": "Audio Url",
             "type": "string"
+          },
+          "chapter_list": {
+            "$ref": "#/components/schemas/ChapterList"
           },
           "created_at": {
             "title": "Created At",
@@ -494,6 +558,47 @@
           "created_at"
         ],
         "title": "CaptureSummary",
+        "type": "object"
+      },
+      "Chapter": {
+        "properties": {
+          "time_sec": {
+            "minimum": 0.0,
+            "title": "Time Sec",
+            "type": "number"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "time_sec"
+        ],
+        "title": "Chapter",
+        "type": "object"
+      },
+      "ChapterList": {
+        "properties": {
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/Chapter"
+            },
+            "maxItems": 200,
+            "title": "Chapters",
+            "type": "array"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "title": "ChapterList",
         "type": "object"
       },
       "ClippingReport": {
@@ -827,6 +932,35 @@
         "title": "DraftTrim",
         "type": "object"
       },
+      "DubOverflow": {
+        "description": "A line whose audio still overran its slot at the maximum tempo.",
+        "properties": {
+          "atempo": {
+            "title": "Atempo",
+            "type": "number"
+          },
+          "audio_sec": {
+            "title": "Audio Sec",
+            "type": "number"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "slot_sec": {
+            "title": "Slot Sec",
+            "type": "number"
+          }
+        },
+        "required": [
+          "index",
+          "slot_sec",
+          "audio_sec",
+          "atempo"
+        ],
+        "title": "DubOverflow",
+        "type": "object"
+      },
       "DubPrepareRequest": {
         "properties": {
           "asr_engine": {
@@ -901,6 +1035,103 @@
           "media_path"
         ],
         "title": "DubPrepareRequest",
+        "type": "object"
+      },
+      "DubProject": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "dub_id": {
+            "title": "Dub Id",
+            "type": "string"
+          },
+          "duration_sec": {
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DubRenderResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "default": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/TranscribeSegment"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "source_language": {
+            "default": "",
+            "title": "Source Language",
+            "type": "string"
+          },
+          "speaker_reference_available": {
+            "default": false,
+            "title": "Speaker Reference Available",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "translations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Translations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dub_id",
+          "title",
+          "duration_sec",
+          "created_at",
+          "segments",
+          "translations"
+        ],
+        "title": "DubProject",
+        "type": "object"
+      },
+      "DubProjectSummary": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "dub_id": {
+            "title": "Dub Id",
+            "type": "string"
+          },
+          "duration_sec": {
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dub_id",
+          "title",
+          "duration_sec",
+          "created_at"
+        ],
+        "title": "DubProjectSummary",
         "type": "object"
       },
       "DubRenderRequest": {
@@ -1022,6 +1253,104 @@
         "title": "DubRenderRequest",
         "type": "object"
       },
+      "DubRenderResult": {
+        "properties": {
+          "bed_ducked": {
+            "default": false,
+            "title": "Bed Ducked",
+            "type": "boolean"
+          },
+          "cached_segments": {
+            "default": 0,
+            "title": "Cached Segments",
+            "type": "integer"
+          },
+          "dub_id": {
+            "title": "Dub Id",
+            "type": "string"
+          },
+          "duration_sec": {
+            "title": "Duration Sec",
+            "type": "number"
+          },
+          "elapsed_ms": {
+            "default": 0,
+            "title": "Elapsed Ms",
+            "type": "integer"
+          },
+          "engine_id": {
+            "default": "",
+            "title": "Engine Id",
+            "type": "string"
+          },
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          },
+          "model_alias": {
+            "default": "",
+            "title": "Model Alias",
+            "type": "string"
+          },
+          "overflow_warnings": {
+            "items": {
+              "$ref": "#/components/schemas/DubOverflow"
+            },
+            "title": "Overflow Warnings",
+            "type": "array"
+          },
+          "segments_count": {
+            "title": "Segments Count",
+            "type": "integer"
+          },
+          "srt_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Srt Path"
+          },
+          "timing_json_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timing Json Path"
+          },
+          "video_stream_copied": {
+            "title": "Video Stream Copied",
+            "type": "boolean"
+          },
+          "vtt_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vtt Path"
+          }
+        },
+        "required": [
+          "dub_id",
+          "file_path",
+          "duration_sec",
+          "video_stream_copied",
+          "segments_count"
+        ],
+        "title": "DubRenderResult",
+        "type": "object"
+      },
       "DubSegmentSpec": {
         "description": "One translated line, placed at the source segment's slot.",
         "properties": {
@@ -1112,6 +1441,28 @@
         "title": "DubSegmentSpec",
         "type": "object"
       },
+      "DubTranslationUpdate": {
+        "properties": {
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "translations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Translations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "translations",
+          "revision"
+        ],
+        "title": "DubTranslationUpdate",
+        "type": "object"
+      },
       "ErrorCode": {
         "description": "Single error taxonomy shared by IPC, REST and MCP.",
         "enum": [
@@ -1124,6 +1475,7 @@
           "ENGINE_NOT_INSTALLED",
           "VOICE_NOT_FOUND",
           "RECORD_NOT_FOUND",
+          "EDIT_CONFLICT",
           "VOICE_REQUIRED",
           "INVALID_REF_AUDIO",
           "TEXT_TOO_LONG",
@@ -1214,6 +1566,9 @@
               }
             ],
             "title": "Capture Id"
+          },
+          "chapter_list": {
+            "$ref": "#/components/schemas/ChapterList"
           },
           "created_at": {
             "title": "Created At",
@@ -1650,6 +2005,116 @@
           }
         },
         "title": "RerenderRequest",
+        "type": "object"
+      },
+      "SavedScript": {
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/ScriptRequest"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "speech": {
+            "$ref": "#/components/schemas/SpeakRequest"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          }
+        },
+        "required": [
+          "title",
+          "id",
+          "updated_at",
+          "revision"
+        ],
+        "title": "SavedScript",
+        "type": "object"
+      },
+      "SavedScriptContent": {
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/ScriptRequest"
+          },
+          "speech": {
+            "$ref": "#/components/schemas/SpeakRequest"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "SavedScriptContent",
+        "type": "object"
+      },
+      "SavedScriptSummary": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "updated_at"
+        ],
+        "title": "SavedScriptSummary",
+        "type": "object"
+      },
+      "SavedScriptUpdate": {
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/ScriptRequest"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "speech": {
+            "$ref": "#/components/schemas/SpeakRequest"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "revision"
+        ],
+        "title": "SavedScriptUpdate",
         "type": "object"
       },
       "ScriptRequest": {
@@ -2232,6 +2697,33 @@
           "input"
         ],
         "title": "SpeechRequest",
+        "type": "object"
+      },
+      "SubtitleCue": {
+        "properties": {
+          "end_sec": {
+            "exclusiveMinimum": 0.0,
+            "title": "End Sec",
+            "type": "number"
+          },
+          "start_sec": {
+            "minimum": 0.0,
+            "title": "Start Sec",
+            "type": "number"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_sec",
+          "end_sec",
+          "text"
+        ],
+        "title": "SubtitleCue",
         "type": "object"
       },
       "TranscribeRequest": {
@@ -3709,6 +4201,58 @@
         ]
       }
     },
+    "/v1/captures/{capture_id}/chapters": {
+      "put": {
+        "operationId": "set_capture_chapters_v1_captures__capture_id__chapters_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "capture_id",
+            "required": true,
+            "schema": {
+              "title": "Capture Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChapterList"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Capture Chapters",
+        "tags": [
+          "captures"
+        ]
+      }
+    },
     "/v1/captures/{capture_id}/export": {
       "get": {
         "operationId": "export_capture_v1_captures__capture_id__export_get",
@@ -3859,6 +4403,252 @@
         "summary": "Diagnostics",
         "tags": [
           "studio"
+        ]
+      }
+    },
+    "/v1/dubs": {
+      "get": {
+        "operationId": "list_dubs_v1_dubs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DubProjectSummary"
+                  },
+                  "title": "Response List Dubs V1 Dubs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Dubs",
+        "tags": [
+          "dubs"
+        ]
+      },
+      "post": {
+        "operationId": "upload_dub_v1_dubs_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_dub_v1_dubs_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DubProject"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Dub",
+        "tags": [
+          "dubs"
+        ]
+      }
+    },
+    "/v1/dubs/{dub_id}": {
+      "delete": {
+        "operationId": "delete_dub_v1_dubs__dub_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dub_id",
+            "required": true,
+            "schema": {
+              "title": "Dub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Dub",
+        "tags": [
+          "dubs"
+        ]
+      },
+      "get": {
+        "operationId": "get_dub_v1_dubs__dub_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dub_id",
+            "required": true,
+            "schema": {
+              "title": "Dub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DubProject"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Dub",
+        "tags": [
+          "dubs"
+        ]
+      }
+    },
+    "/v1/dubs/{dub_id}/media/{format}": {
+      "get": {
+        "operationId": "dub_media_v1_dubs__dub_id__media__format__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dub_id",
+            "required": true,
+            "schema": {
+              "title": "Dub Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "format",
+            "required": true,
+            "schema": {
+              "enum": [
+                "source",
+                "mp4",
+                "srt",
+                "vtt"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dub Media",
+        "tags": [
+          "dubs"
+        ]
+      }
+    },
+    "/v1/dubs/{dub_id}/translations": {
+      "put": {
+        "operationId": "save_translations_v1_dubs__dub_id__translations_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dub_id",
+            "required": true,
+            "schema": {
+              "title": "Dub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DubTranslationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DubProject"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Translations",
+        "tags": [
+          "dubs"
         ]
       }
     },
@@ -4215,6 +5005,58 @@
         ]
       }
     },
+    "/v1/history/{entry_id}/chapters": {
+      "put": {
+        "operationId": "set_history_chapters_v1_history__entry_id__chapters_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChapterList"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set History Chapters",
+        "tags": [
+          "history"
+        ]
+      }
+    },
     "/v1/history/{entry_id}/favorite": {
       "post": {
         "operationId": "favorite_history_v1_history__entry_id__favorite_post",
@@ -4302,6 +5144,55 @@
           }
         },
         "summary": "Rerender History",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/v1/history/{entry_id}/subtitles/{format}": {
+      "get": {
+        "operationId": "script_subtitles_v1_history__entry_id__subtitles__format__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "format",
+            "required": true,
+            "schema": {
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Script Subtitles",
         "tags": [
           "history"
         ]
@@ -4918,6 +5809,205 @@
         "summary": "Preview Preset",
         "tags": [
           "voices"
+        ]
+      }
+    },
+    "/v1/scripts": {
+      "get": {
+        "operationId": "list_scripts_v1_scripts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedScriptSummary"
+                  },
+                  "title": "Response List Scripts V1 Scripts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Scripts",
+        "tags": [
+          "scripts"
+        ]
+      },
+      "post": {
+        "operationId": "create_script_v1_scripts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedScriptContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedScript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Script",
+        "tags": [
+          "scripts"
+        ]
+      }
+    },
+    "/v1/scripts/{script_id}": {
+      "delete": {
+        "operationId": "delete_script_v1_scripts__script_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "script_id",
+            "required": true,
+            "schema": {
+              "title": "Script Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Script",
+        "tags": [
+          "scripts"
+        ]
+      },
+      "get": {
+        "operationId": "get_script_v1_scripts__script_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "script_id",
+            "required": true,
+            "schema": {
+              "title": "Script Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedScript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Script",
+        "tags": [
+          "scripts"
+        ]
+      },
+      "put": {
+        "operationId": "update_script_v1_scripts__script_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "script_id",
+            "required": true,
+            "schema": {
+              "title": "Script Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedScriptUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedScript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Script",
+        "tags": [
+          "scripts"
         ]
       }
     },

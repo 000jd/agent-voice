@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .ids import validate_hex_id
-from .schemas import AgentVoiceError, ErrorCode, HistoryItem
+from .schemas import AgentVoiceError, ChapterList, ErrorCode, HistoryItem
 
 HistoryKind = Literal["speak", "script", "design", "transcribe"]
 
@@ -126,6 +126,17 @@ class HistoryStore:
                 "Refresh the library.",
             )
         return found[1]
+
+    def set_chapters(self, entry_id: str, chapters: ChapterList) -> ChapterList:
+        found = self._read(self._path(entry_id))
+        if found is None or not found[0].audio_url:
+            raise AgentVoiceError(
+                ErrorCode.RECORD_NOT_FOUND, "No recording for this history entry."
+            )
+        item, request = found
+        item.chapter_list = chapters.revised(item.chapter_list.revision, item.duration_sec)
+        self._write(item, request)
+        return item.chapter_list
 
     def delete(self, entry_id: str) -> bool:
         path = self._path(entry_id)

@@ -34,9 +34,10 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col overflow-y-auto">
-	<div class="space-y-3 p-3">
+	<div class="work-heading shrink-0"><h2>Voice settings</h2></div>
+	<div class="space-y-4 p-3 md:p-4">
 		<section aria-labelledby="inspector-voice">
-			<h2 id="inspector-voice" class="mb-1.5 text-[12px] font-medium text-ink-secondary">Voice</h2>
+			<h2 id="inspector-voice" class="mb-1.5 text-[13px] font-semibold text-ink">Voice</h2>
 			<div class="flex items-center gap-2 rounded-control border border-rule bg-surface px-2 py-2">
 				<Monogram name={selectionName} size="sm" kind={selectedPreset ? 'preset' : 'voice'} />
 				<div class="min-w-0">
@@ -47,7 +48,7 @@
 		</section>
 
 		<section aria-labelledby="inspector-model" class="border-t border-rule pt-3">
-			<h2 id="inspector-model" class="mb-1.5 text-[12px] font-medium text-ink-secondary">
+			<h2 id="inspector-model" class="mb-1.5 text-[13px] font-semibold text-ink">
 				Engine and model
 			</h2>
 			<p class="text-[12px] text-ink">
@@ -61,9 +62,7 @@
 		</section>
 
 		<section aria-labelledby="inspector-sound" class="space-y-2 border-t border-rule pt-3">
-			<h2 id="inspector-sound" class="text-[12px] font-medium text-ink-secondary">
-				Language and format
-			</h2>
+			<h2 id="inspector-sound" class="text-[13px] font-semibold text-ink">Language and format</h2>
 			<div class="space-y-1">
 				<label class="field-label" for="inspect-language">Language</label>
 				<select
@@ -111,7 +110,7 @@
 		</section>
 
 		<details class="group border-t border-rule pt-2">
-			<summary class="btn btn-ghost btn-sm w-full justify-between">
+			<summary class="btn btn-quiet w-full justify-between">
 				Advanced
 				<ChevronDown
 					class="size-3.5 transition-transform group-open:rotate-180"

@@ -127,6 +127,7 @@ class ErrorCode(StrEnum):
     ENGINE_NOT_INSTALLED = "ENGINE_NOT_INSTALLED"
     VOICE_NOT_FOUND = "VOICE_NOT_FOUND"
     RECORD_NOT_FOUND = "RECORD_NOT_FOUND"
+    EDIT_CONFLICT = "EDIT_CONFLICT"
     VOICE_REQUIRED = "VOICE_REQUIRED"
     """No voice exists or was selected, and the engine cannot synthesise without
     one. Distinct from VOICE_NOT_FOUND so an agent can tell "clone a voice first"
@@ -167,6 +168,7 @@ HTTP_STATUS_BY_ERROR: dict[ErrorCode, int] = {
     ErrorCode.ENGINE_NOT_INSTALLED: 409,
     ErrorCode.VOICE_NOT_FOUND: 404,
     ErrorCode.RECORD_NOT_FOUND: 404,
+    ErrorCode.EDIT_CONFLICT: 409,
     ErrorCode.VOICE_REQUIRED: 422,
     ErrorCode.INVALID_REF_AUDIO: 422,
     ErrorCode.TEXT_TOO_LONG: 413,
@@ -628,6 +630,34 @@ class VoiceDraft(BaseModel):
     suggested_transcript_error: ErrorResponse | None = None
 
 
+class Chapter(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    time_sec: float = Field(ge=0, allow_inf_nan=False)
+
+
+class ChapterList(BaseModel):
+    chapters: list[Chapter] = Field(default_factory=list, max_length=200)
+    revision: int = Field(default=0, ge=0)
+
+    def revised(self, current_revision: int, duration: float) -> ChapterList:
+        if self.revision != current_revision:
+            raise AgentVoiceError(
+                ErrorCode.EDIT_CONFLICT,
+                "The chapter list changed.",
+                "Reload the saved chapters before editing them again.",
+            )
+        if duration <= 0 or any(
+            not item.title.strip() or item.time_sec >= duration for item in self.chapters
+        ):
+            raise AgentVoiceError(
+                ErrorCode.BAD_REQUEST, "Name each chapter and place it within the recording."
+            )
+        return ChapterList(
+            revision=current_revision + 1,
+            chapters=sorted(self.chapters, key=lambda item: item.time_sec),
+        )
+
+
 class HistoryItem(BaseModel):
     id: str
     created_at: float
@@ -650,6 +680,7 @@ class HistoryItem(BaseModel):
     capture_id: str | None = None
     rerenderable: bool = False
     error: ErrorResponse | None = None
+    chapter_list: ChapterList = Field(default_factory=ChapterList)
 
 
 class HistoryListResponse(BaseModel):
@@ -676,11 +707,13 @@ class CaptureSummary(BaseModel):
     audio_url: str = ""
     truncated: bool = False
     segments_omitted: int = 0
+    chapter_list: ChapterList = Field(default_factory=ChapterList)
 
 
 class CaptureDetail(CaptureSummary):
     segments: list[TranscribeSegment] = Field(default_factory=list)
     full_segments_available: bool = False
+    subtitle_revision: int = 0
 
 
 class CaptureListResponse(BaseModel):
@@ -691,6 +724,14 @@ class CaptureListResponse(BaseModel):
 class CapturePatchRequest(BaseModel):
     transcript: str | None = None
     title: str | None = None
+    cues: list[SubtitleCue] | None = Field(default=None, max_length=20_000)
+    subtitle_revision: int | None = Field(default=None, ge=0)
+
+
+class SubtitleCue(BaseModel):
+    start_sec: float = Field(ge=0, allow_inf_nan=False)
+    end_sec: float = Field(gt=0, allow_inf_nan=False)
+    text: str = Field(min_length=1, max_length=20_000)
 
 
 class SettingEntry(BaseModel):
@@ -978,6 +1019,28 @@ class ScriptRequest(BaseModel):
         return value
 
 
+class SavedScriptContent(BaseModel):
+    title: str = Field(min_length=1, max_length=120, pattern=r"\S")
+    speech: SpeakRequest = Field(default_factory=lambda: SpeakRequest(text=""))
+    batch: ScriptRequest = Field(default_factory=lambda: ScriptRequest(beats=[]))
+
+
+class SavedScriptSummary(BaseModel):
+    id: str
+    title: str
+    updated_at: float
+
+
+class SavedScript(SavedScriptContent):
+    id: str
+    updated_at: float
+    revision: int
+
+
+class SavedScriptUpdate(SavedScriptContent):
+    revision: int = Field(ge=1)
+
+
 class BeatTiming(BaseModel):
     index: int
     text: str
@@ -1225,6 +1288,27 @@ class DubRenderResult(BaseModel):
     engine_id: str = ""
     model_alias: str = ""
     elapsed_ms: int = 0
+
+
+class DubProjectSummary(BaseModel):
+    dub_id: str
+    title: str
+    duration_sec: float
+    created_at: float
+
+
+class DubProject(DubProjectSummary):
+    source_language: str = ""
+    segments: list[TranscribeSegment]
+    translations: list[str]
+    revision: int = 0
+    speaker_reference_available: bool = False
+    result: DubRenderResult | None = None
+
+
+class DubTranslationUpdate(BaseModel):
+    translations: list[str]
+    revision: int = Field(ge=0)
 
 
 # ---------------------------------------------------------------------------

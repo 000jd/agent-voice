@@ -244,31 +244,51 @@
 	});
 </script>
 
-<div class="h-full overflow-y-auto">
-	<div class="mx-auto w-full max-w-[1000px] px-4 py-4 md:px-6">
-		<div class="flex flex-wrap items-center gap-2">
-			<p class="text-[12px] text-ink-secondary">
-				<code class="metric">{snapshot?.configPath || 'config path unknown'}</code>
-			</p>
-			<div class="ml-auto flex items-center gap-2">
-				<button type="button" class="btn btn-sm btn-ghost" onclick={() => void loadAll()}>
+<div class="relative h-full overflow-y-auto">
+	<div class="sheet max-w-[1100px]">
+		<div class="sheet-heading">
+			<div class="min-w-0">
+				<h2>Studio preferences</h2>
+				{#if snapshot?.configPath}
+					<p class="break-all"><code class="metric">{snapshot.configPath}</code></p>
+				{/if}
+			</div>
+			<div class="flex items-center gap-2">
+				<button
+					type="button"
+					class="btn"
+					disabled={loading || saving}
+					onclick={() => void loadAll()}
+				>
 					<RefreshCw class="size-3.5" aria-hidden="true" />
 					Reload
 				</button>
-				{#if changedCount > 0}
-					<span class="metric text-[11px] text-ink-secondary">{changedCount} unsaved</span>
-					<button type="button" class="btn btn-sm" onclick={() => (dirty = {})}>Discard</button>
-					<button
-						type="button"
-						class="btn btn-sm btn-primary"
-						disabled={saving}
-						onclick={() => void save()}
-					>
-						{saving ? 'Saving…' : 'Save changes'}
-					</button>
-				{/if}
 			</div>
 		</div>
+
+		{#if !loading && !loadError}
+			<nav aria-label="Settings sections" class="mt-3 flex flex-wrap gap-1.5">
+				<a class="btn btn-sm btn-quiet" href="#settings-theme">Appearance</a>
+				<a class="btn btn-sm btn-quiet" href="#settings-diagnostics">Diagnostics</a>
+				<a class="btn btn-sm btn-quiet" href="#settings-mcp">MCP</a>
+				<a class="btn btn-sm btn-quiet" href="#settings-lexicon">Pronunciation</a>
+				<a class="btn btn-sm btn-quiet" href="#settings-cache">Cache</a>
+			</nav>
+		{/if}
+
+		{#if changedCount > 0}
+			<div
+				class="sticky top-0 z-10 mt-3 flex flex-wrap items-center gap-2 rounded-panel border border-rule-strong bg-panel px-3 py-2"
+			>
+				<span class="metric mr-auto text-[12px] text-ink-secondary">{changedCount} unsaved</span>
+				<button type="button" class="btn" disabled={saving} onclick={() => (dirty = {})}
+					>Discard</button
+				>
+				<button type="button" class="btn btn-primary" disabled={saving} onclick={() => void save()}>
+					{saving ? 'Saving…' : 'Save changes'}
+				</button>
+			</div>
+		{/if}
 
 		{#if restartRequired}
 			<div class="mt-3 rounded-control border border-rule bg-signal-soft px-3 py-2" role="status">
@@ -300,11 +320,11 @@
 		{:else}
 			{#each editableGroups as group (group.name)}
 				<section class="mt-5" aria-labelledby={`group-${group.name}`}>
-					<h2 id={`group-${group.name}`} class="mb-2 text-[13px] font-medium text-ink">
+					<h2 id={`group-${group.name}`} class="section-heading mb-2 scroll-mt-16">
 						{group.name}
 					</h2>
 					<div
-						class="grid gap-3 rounded-panel border border-rule bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3"
+						class="grid gap-3 rounded-panel border border-rule bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3"
 					>
 						{#each group.entries as entry (entry.key)}
 							<SettingField
@@ -319,7 +339,7 @@
 
 			{#each readOnlyGroups as group (group.name)}
 				<section class="mt-5" aria-labelledby={`group-${group.name}`}>
-					<h2 id={`group-${group.name}`} class="mb-2 text-[13px] font-medium text-ink">
+					<h2 id={`group-${group.name}`} class="section-heading mb-2 scroll-mt-16">
 						{group.name}
 					</h2>
 					<div class="rounded-panel border border-rule bg-surface p-3">
@@ -352,29 +372,29 @@
 
 			{#if serverInfo}
 				<section class="mt-5" aria-labelledby="settings-paths">
-					<h2 id="settings-paths" class="mb-2 text-[13px] font-medium text-ink">Paths</h2>
+					<h2 id="settings-paths" class="section-heading mb-2 scroll-mt-16">Resolved paths</h2>
 					<dl
 						class="grid gap-2 rounded-panel border border-rule bg-surface p-3 text-[12px] sm:grid-cols-2"
 					>
-						<div>
+						<div class="min-w-0">
 							<dt class="text-[11px] text-ink-muted">Home</dt>
-							<dd class="metric truncate">{serverInfo.home}</dd>
+							<dd class="metric break-all">{serverInfo.home}</dd>
 						</div>
-						<div>
+						<div class="min-w-0">
 							<dt class="text-[11px] text-ink-muted">Data</dt>
-							<dd class="metric truncate">{serverInfo.dataDir}</dd>
+							<dd class="metric break-all">{serverInfo.dataDir}</dd>
 						</div>
-						<div>
+						<div class="min-w-0">
 							<dt class="text-[11px] text-ink-muted">Artifacts</dt>
-							<dd class="metric truncate">{serverInfo.artifactsDir}</dd>
+							<dd class="metric break-all">{serverInfo.artifactsDir}</dd>
 						</div>
-						<div>
+						<div class="min-w-0">
 							<dt class="text-[11px] text-ink-muted">Engines</dt>
-							<dd class="metric truncate">{serverInfo.enginesDir}</dd>
+							<dd class="metric break-all">{serverInfo.enginesDir}</dd>
 						</div>
-						<div class="sm:col-span-2">
+						<div class="min-w-0 sm:col-span-2">
 							<dt class="text-[11px] text-ink-muted">Inbox convention</dt>
-							<dd class="metric truncate">
+							<dd class="metric break-all">
 								{serverInfo.inboxDir || `${serverInfo.dataDir}/inbox/`}
 							</dd>
 						</div>
@@ -387,14 +407,14 @@
 			{/if}
 
 			<section class="mt-5" aria-labelledby="settings-theme">
-				<h2 id="settings-theme" class="mb-2 text-[13px] font-medium text-ink">Appearance</h2>
+				<h2 id="settings-theme" class="section-heading mb-2 scroll-mt-16">Appearance</h2>
 				<div
 					class="flex items-center justify-between gap-3 rounded-panel border border-rule bg-surface p-3"
 				>
 					<div>
 						<p class="text-[12px] font-medium text-ink">Theme</p>
 						<p class="text-[11px] text-ink-muted">
-							Dark is the default; the choice is stored in this browser only.
+							Studio starts in light mode and remembers your choice in this browser.
 						</p>
 					</div>
 					<div class="flex items-center gap-2">
@@ -406,7 +426,7 @@
 
 			<section class="mt-5" aria-labelledby="settings-diagnostics">
 				<div class="mb-2 flex items-center gap-2">
-					<h2 id="settings-diagnostics" class="text-[13px] font-medium text-ink">Diagnostics</h2>
+					<h2 id="settings-diagnostics" class="section-heading scroll-mt-16">Diagnostics</h2>
 					<button
 						type="button"
 						class="btn btn-sm btn-ghost ml-auto"
@@ -432,7 +452,9 @@
 										{check.status}
 									</span>
 									<span class="metric w-[92px] shrink-0 text-[11px] text-ink">{check.name}</span>
-									<span class="min-w-0 flex-1 text-[11px] text-ink-secondary">
+									<span
+										class="min-w-0 flex-1 text-[11px] [overflow-wrap:anywhere] text-ink-secondary"
+									>
 										{check.detail}
 										{#if check.fix}
 											<span class="block text-ink-muted">{check.fix}</span>
@@ -450,7 +472,7 @@
 			</section>
 
 			<section class="mt-5" aria-labelledby="settings-mcp">
-				<h2 id="settings-mcp" class="mb-2 text-[13px] font-medium text-ink">MCP configuration</h2>
+				<h2 id="settings-mcp" class="section-heading mb-2 scroll-mt-16">MCP configuration</h2>
 				<div class="rounded-panel border border-rule bg-surface p-3">
 					<div class="flex flex-wrap items-end gap-2">
 						<div class="space-y-1">
@@ -500,7 +522,7 @@
 			</section>
 
 			<section class="mt-5" aria-labelledby="settings-lexicon">
-				<h2 id="settings-lexicon" class="mb-2 text-[13px] font-medium text-ink">
+				<h2 id="settings-lexicon" class="section-heading mb-2 scroll-mt-16">
 					Pronunciation lexicon
 					{#if lexicon}
 						<span class="metric text-[11px] text-ink-muted">
@@ -573,7 +595,7 @@
 			</section>
 
 			<section class="mt-5 mb-4" aria-labelledby="settings-cache">
-				<h2 id="settings-cache" class="mb-2 text-[13px] font-medium text-ink">Synthesis cache</h2>
+				<h2 id="settings-cache" class="section-heading mb-2 scroll-mt-16">Synthesis cache</h2>
 				<div class="rounded-panel border border-rule bg-surface p-3">
 					{#if cacheError}
 						<div class="mb-2"><ErrorNotice error={cacheError} compact /></div>

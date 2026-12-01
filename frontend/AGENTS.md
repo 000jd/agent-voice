@@ -42,7 +42,7 @@ Read it before changing tokens, spacing or a screen.
   active navigation. Do not mount media APIs in a dialog until the user asks to record.
 - Every timestamp, duration, VRAM figure, seed and character counter is tabular
   (`font-variant-numeric: tabular-nums`; keep mono on metrics).
-- The shell is one 224/64px rail (Speak, Voices, Transcribe, Library, Models,
+- The shell is one 224/64px rail (Speak, Voices, Transcribe, Dubbing, Library, Models,
   Settings) with a 64px top bar and a yellow command bar. No top tabs. The player is
   ink-dark and docked in the content column. Light is default; dark is a token swap.
 - The voice library is a grid of voice cards; presets are one card per speaker.

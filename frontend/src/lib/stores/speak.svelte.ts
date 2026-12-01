@@ -65,6 +65,7 @@ class SpeakStore {
 	private ticker: ReturnType<typeof setInterval> | null = null;
 	private poller: ReturnType<typeof setInterval> | null = null;
 	private startedAt = 0;
+	private renderText = '';
 	private initialised = false;
 
 	get busy(): boolean {
@@ -166,6 +167,7 @@ class SpeakStore {
 		this.jobProgress = 0;
 		this.elapsedMs = 0;
 		const request = buildSpeakRequest(this.text, this.config);
+		this.renderText = request.text;
 		try {
 			const started = await startSpeakJob(request);
 			this.jobId = started.jobId;
@@ -240,7 +242,12 @@ class SpeakStore {
 			this.result = result;
 			this.phase = 'done';
 			this.jobProgress = 1;
-			const clip = clipFromSynthesis(result, this.text);
+			const id = job.result?.history_id;
+			const clip = clipFromSynthesis(
+				result,
+				this.renderText,
+				typeof id === 'string' ? id : undefined
+			);
 			void getPlayer().play(clip);
 			toasts.success('Take ready', `${clip.title} · ${clip.durationSec.toFixed(2)}s`);
 			void this.loadTakes();
@@ -327,6 +334,7 @@ class SpeakStore {
 			this.jobId = started.jobId;
 			this.phase = 'queued';
 			this.jobMessage = 'Rerendering';
+			this.renderText = item.text;
 			this.startedAt = Date.now();
 			this.startTimers(started.jobId);
 			toasts.info('Rerender queued', 'The new take appears in this list when it lands.');

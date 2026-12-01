@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import APIRouter, Query, Request
+from fastapi.responses import FileResponse
 
 from ..schemas import (
     AgentVoiceError,
+    ChapterList,
     DesignVoiceRequest,
     ErrorCode,
     ErrorResponse,
@@ -41,6 +43,37 @@ async def list_history(
 @router.get("/v1/history/{entry_id}", response_model=HistoryItem)
 async def get_history(entry_id: str, request: Request):
     return request.app.state.ctx.history.get(entry_id)
+
+
+@router.put("/v1/history/{entry_id}/chapters", response_model=ChapterList)
+async def set_history_chapters(entry_id: str, payload: ChapterList, request: Request):
+    return request.app.state.ctx.history.set_chapters(entry_id, payload)
+
+
+@router.get("/v1/history/{entry_id}/subtitles/{format}")
+async def script_subtitles(entry_id: str, format: str, request: Request):
+    from ..ids import validate_hex_id
+    from ..security import resolve_artifact_path
+
+    if format not in ("srt", "vtt"):
+        raise AgentVoiceError(ErrorCode.BAD_REQUEST, "Choose SRT or VTT.")
+    ctx = request.app.state.ctx
+    item = ctx.history.get(entry_id)
+    if item.kind != "script" or not item.artifact_id:
+        raise AgentVoiceError(
+            ErrorCode.RECORD_NOT_FOUND, "This history entry has no script subtitles."
+        )
+    path = resolve_artifact_path(
+        validate_hex_id(item.artifact_id),
+        f".{format}",
+        artifacts_dir=ctx.settings.artifacts_dir,
+        mcp_base_path=ctx.settings.mcp_base_path,
+    )
+    if not path.is_file():
+        raise AgentVoiceError(
+            ErrorCode.RECORD_NOT_FOUND, "No subtitles were saved for this script."
+        )
+    return FileResponse(path, filename=path.name)
 
 
 @router.delete("/v1/history/{entry_id}")

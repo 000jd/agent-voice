@@ -182,7 +182,19 @@ export type VoiceDraft = {
 
 export type HistoryKind = 'speak' | 'script' | 'design' | 'transcribe';
 
+export type Chapter = { title: string; time_sec: number };
+export type ChapterList = { chapters: Chapter[]; revision: number };
+export type VoiceTarget = {
+	voice?: string | null;
+	speaker?: string | null;
+	engine?: string | null;
+	model?: string | null;
+};
+export type ChapterTarget = { kind: 'history' | 'captures'; id: string };
+
 export type HistoryItem = {
+	chapters?: ChapterList;
+
 	id: string;
 	createdAt: number;
 	kind: HistoryKind;
@@ -212,6 +224,7 @@ export type HistoryPage = {
 };
 
 export type CaptureSummary = {
+	chapters?: ChapterList;
 	id: string;
 	createdAt: number;
 	title: string;
@@ -242,6 +255,7 @@ export type TranscribeSegment = {
 };
 
 export type CaptureDetail = CaptureSummary & {
+	subtitleRevision: number;
 	segments: TranscribeSegment[];
 	fullSegmentsAvailable: boolean;
 };
@@ -354,6 +368,8 @@ export type AuthCheck = {
 };
 
 export type ServerInfo = {
+	maxScriptBeats?: number;
+	maxTextChars?: number;
 	version: string;
 	protocolVersion: number;
 	dataDir: string;
@@ -495,6 +511,8 @@ export type DesignResult = {
 };
 
 export type ClipSummary = {
+	chapterTarget?: ChapterTarget;
+	chapters?: ChapterList;
 	id: string;
 	title: string;
 	subtitle: string;

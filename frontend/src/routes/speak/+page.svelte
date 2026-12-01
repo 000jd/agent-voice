@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import BatchEditor from '#lib/components/speak/batch-editor.svelte';
+	import ScriptLibrary from '#lib/components/speak/script-library.svelte';
 	import Segmented from '#lib/components/common/segmented.svelte';
 	import CloneDialog from '#lib/components/voices/clone-dialog.svelte';
 	import ScriptEditor from '#lib/components/speak/script-editor.svelte';
@@ -11,10 +13,16 @@
 
 	let view = $state<'voice' | 'script' | 'inspector'>('script');
 
+	let editor = $state<'script' | 'batch'>('script');
+	const editors = [
+		{ id: 'script', label: 'Script' },
+		{ id: 'batch', label: 'Batch' }
+	];
+
 	const views = [
 		{ id: 'voice', label: 'Voice' },
 		{ id: 'script', label: 'Script' },
-		{ id: 'inspector', label: 'Settings' }
+		{ id: 'inspector', label: 'Voice settings' }
 	];
 
 	onMount(() => {
@@ -37,7 +45,7 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-	<div class="shrink-0 border-b border-rule bg-panel px-3 py-1.5 xl:hidden">
+	<div class="work-tabs">
 		<Segmented
 			items={views}
 			value={view}
@@ -46,27 +54,41 @@
 		/>
 	</div>
 
-	<div class="flex min-h-0 flex-1">
+	<div class="work-layout">
 		<aside
 			id="speak-pane-voice"
-			class={`${view === 'voice' ? 'flex' : 'hidden'} min-h-0 w-full shrink-0 flex-col border-rule bg-panel lg:flex lg:w-[280px] lg:border-r`}
+			class={`${view === 'voice' ? 'flex' : 'hidden'} work-pane w-full shrink-0 xl:flex xl:w-[clamp(210px,17vw,260px)]`}
 			aria-label="Voice picker"
 		>
-			<VoicePicker />
+			<VoicePicker onselect={() => (view = 'script')} />
 		</aside>
 
 		<section
 			id="speak-pane-script"
-			class={`${view === 'script' ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-1 flex-col lg:flex`}
+			class={`${view === 'script' ? 'flex' : 'hidden'} work-editor xl:flex`}
 			aria-label="Script editor"
 		>
-			<ScriptEditor />
-			<TakeList />
+			<div class="px-4 pt-3 md:px-5">
+				<Segmented
+					items={editors}
+					value={editor}
+					label="Narration workflow"
+					onchange={(id) => (editor = id === 'batch' ? 'batch' : 'script')}
+				/>
+			</div>
+			<ScriptLibrary />
+			<div class={editor === 'script' ? 'flex flex-1 flex-col' : 'hidden'}>
+				<ScriptEditor />
+				<TakeList />
+			</div>
+			<div class={editor === 'batch' ? '' : 'hidden'}>
+				<BatchEditor />
+			</div>
 		</section>
 
 		<aside
 			id="speak-pane-inspector"
-			class={`${view === 'inspector' ? 'flex' : 'hidden'} min-h-0 w-full shrink-0 flex-col border-rule bg-panel xl:flex xl:w-[300px] xl:border-l`}
+			class={`${view === 'inspector' ? 'flex' : 'hidden'} work-pane w-full shrink-0 xl:flex xl:w-[clamp(225px,19vw,290px)]`}
 			aria-label="Generation inspector"
 		>
 			<SpeakInspector />

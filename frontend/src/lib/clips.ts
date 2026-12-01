@@ -8,9 +8,14 @@ import type {
 } from '#lib/api/types.js';
 import { shortText } from '#lib/format.js';
 
-export function clipFromSynthesis(result: SynthesisResult, text: string): ClipSummary {
+export function clipFromSynthesis(
+	result: SynthesisResult,
+	text: string,
+	historyId?: string
+): ClipSummary {
 	return {
 		id: result.artifactId,
+		...(historyId ? { chapterTarget: { kind: 'history' as const, id: historyId } } : {}),
 		title: shortText(text, 56) || 'Untitled take',
 		subtitle: `${result.engineId} · ${result.modelAlias}`,
 		url: result.downloadUrl || `/audio/${result.artifactId}`,
@@ -32,6 +37,10 @@ export function clipFromHistory(item: HistoryItem): ClipSummary | null {
 	if (!item.audioUrl) return null;
 	return {
 		id: item.artifactId ?? item.id,
+		chapterTarget: item.captureId
+			? { kind: 'captures', id: item.captureId }
+			: { kind: 'history', id: item.id },
+		chapters: item.chapters,
 		title: shortText(item.text, 56) || `${item.kind} take`,
 		subtitle: [item.voiceName || item.speaker || item.voiceId, item.engineId]
 			.filter(Boolean)
@@ -74,6 +83,8 @@ export function clipFromPreview(preview: VoicePreview, title: string): ClipSumma
 export function clipFromCapture(capture: CaptureSummary): ClipSummary {
 	return {
 		id: `capture:${capture.id}`,
+		chapterTarget: { kind: 'captures', id: capture.id },
+		chapters: capture.chapters,
 		title: capture.title || 'Capture',
 		subtitle: `${capture.engineId} · ${capture.modelAlias}`,
 		url: capture.audioUrl || `/v1/captures/${capture.id}/audio`,

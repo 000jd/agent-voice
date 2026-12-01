@@ -17,6 +17,7 @@ from ..schemas import (
     CaptureDetail,
     CaptureListResponse,
     CapturePatchRequest,
+    ChapterList,
     ErrorCode,
 )
 
@@ -49,8 +50,17 @@ async def get_capture(capture_id: str, request: Request):
 @router.patch("/v1/captures/{capture_id}", response_model=CaptureDetail)
 async def patch_capture(capture_id: str, payload: CapturePatchRequest, request: Request):
     return request.app.state.ctx.captures.patch(
-        capture_id, transcript=payload.transcript, title=payload.title
+        capture_id,
+        transcript=payload.transcript,
+        title=payload.title,
+        cues=payload.cues,
+        subtitle_revision=payload.subtitle_revision,
     )
+
+
+@router.put("/v1/captures/{capture_id}/chapters", response_model=ChapterList)
+async def set_capture_chapters(capture_id: str, payload: ChapterList, request: Request):
+    return request.app.state.ctx.captures.set_chapters(capture_id, payload)
 
 
 @router.delete("/v1/captures/{capture_id}")

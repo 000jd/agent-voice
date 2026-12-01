@@ -81,7 +81,13 @@
 	]);
 	const showVoicesSection = $derived(filter !== 'preset');
 	const showPresetSection = $derived(filter === 'all' || filter === 'preset');
-	const empty = $derived(!studio.catalogLoading && studio.voices.length === 0);
+	const empty = $derived(
+		!studio.catalogLoading &&
+			!studio.catalogError &&
+			studio.voices.length === 0 &&
+			filter === 'all' &&
+			!query.trim()
+	);
 
 	onMount(() => {
 		if (studio.engines.length === 0) void studio.refreshCatalog();
@@ -210,8 +216,38 @@
 </script>
 
 <div class="h-full overflow-y-auto">
-	<div class="mx-auto w-full max-w-[1400px] px-4 py-4 md:px-6 md:py-5">
-		<div class="flex flex-wrap items-center gap-2">
+	<div class="sheet max-w-[1400px]">
+		<div class="sheet-heading">
+			<div>
+				<h2>Voice collection</h2>
+				<p>Preview preset speakers or create a voice for your scripts.</p>
+			</div>
+			<div class="flex flex-wrap items-center gap-2">
+				<label
+					class="btn cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal"
+				>
+					<Upload class="size-4" aria-hidden="true" />
+					{importing ? 'Importing…' : 'Import'}
+					<input
+						class="sr-only"
+						type="file"
+						accept=".zip,application/zip"
+						disabled={importing}
+						onchange={(event) => {
+							const file = event.currentTarget.files?.[0];
+							if (file) void onImport(file);
+							event.currentTarget.value = '';
+						}}
+					/>
+				</label>
+				<button type="button" class="btn" onclick={() => (designOpen = true)}>Design</button>
+				<button type="button" class="btn btn-primary" onclick={() => clone.begin('create')}>
+					<Plus class="size-4" aria-hidden="true" />
+					Clone voice
+				</button>
+			</div>
+		</div>
+		<div class="mt-4 flex flex-wrap items-center gap-2">
 			<div class="relative min-w-[180px] flex-1">
 				<Search
 					class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-muted"
@@ -220,7 +256,7 @@
 				<label class="sr-only" for="voice-search">Search voices</label>
 				<input
 					id="voice-search"
-					class="input h-8 pl-8 text-[12px]"
+					class="input h-9 pl-8"
 					type="search"
 					placeholder="Search voices and presets"
 					bind:value={query}
@@ -232,29 +268,6 @@
 				label="Filter voices"
 				onchange={(id) => (filter = id as VoiceFilter)}
 			/>
-			<div class="ml-auto flex items-center gap-2">
-				<label
-					class={`btn btn-sm cursor-pointer ${importing ? 'pointer-events-none opacity-50' : ''}`}
-				>
-					<Upload class="size-3.5" aria-hidden="true" />
-					{importing ? 'Importing…' : 'Import'}
-					<input
-						class="sr-only"
-						type="file"
-						accept=".zip,application/zip"
-						onchange={(event) => {
-							const file = event.currentTarget.files?.[0];
-							if (file) void onImport(file);
-							event.currentTarget.value = '';
-						}}
-					/>
-				</label>
-				<button type="button" class="btn btn-sm" onclick={() => (designOpen = true)}>Design</button>
-				<button type="button" class="btn btn-sm btn-primary" onclick={() => clone.begin('create')}>
-					<Plus class="size-3.5" aria-hidden="true" />
-					Clone voice
-				</button>
-			</div>
 		</div>
 
 		{#if importError}
@@ -268,7 +281,9 @@
 		{/if}
 
 		{#if studio.catalogLoading && studio.voices.length === 0}
-			<div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+			<div
+				class="mt-4 grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr))] gap-3"
+			>
 				{#each Array.from({ length: 6 }, (_, index) => index) as index (index)}
 					<div class="card h-[176px] p-3">
 						<div class="skeleton size-9"></div>
@@ -288,7 +303,7 @@
 			{#if showVoicesSection}
 				<section class="mt-5" aria-labelledby="your-voices">
 					<div class="mb-2 flex items-baseline justify-between gap-3">
-						<h2 id="your-voices" class="text-[13px] font-medium text-ink">
+						<h2 id="your-voices" class="section-heading">
 							Your voices
 							<span class="metric ml-1 text-[11px] text-ink-muted">{studio.voices.length}</span>
 						</h2>
@@ -305,19 +320,18 @@
 
 					{#if voices.length === 0}
 						{#if empty}
-							<div class="rounded-panel border border-rule bg-surface p-4">
+							<div class="card p-5 md:p-6">
 								<div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_280px]">
 									<div class="min-w-0">
-										<h3 class="text-[15px] font-semibold text-ink">Clone your first voice</h3>
+										<h3 class="text-[19px] font-semibold tracking-[-0.035em] text-ink">
+											Clone your first voice
+										</h3>
 										<p class="mt-1 max-w-[52ch] text-[12px] leading-5 text-ink-secondary">
-											Drop a clean recording of a voice you have the right to use. The daemon trims
-											it, measures it and stores it locally; nothing leaves this machine.
+											Use a clean recording of one speaker whose voice you have permission to clone.
 										</p>
-										<ol class="metric mt-3 space-y-1 text-[11px] text-ink-muted">
-											<li>1 · Six to twenty seconds of one speaker</li>
-											<li>2 · No music, no noise, no clipping</li>
-											<li>3 · An accurate transcript improves the clone</li>
-										</ol>
+										<p class="mt-3 text-[12px] text-ink-muted">
+											Use 6–20 seconds of speech without music or background noise.
+										</p>
 									</div>
 									<Dropzone
 										id="voices-hero-file"
@@ -345,7 +359,9 @@
 							</EmptyState>
 						{/if}
 					{:else}
-						<ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+						<ul
+							class="grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr))] gap-3"
+						>
 							{#each voices as voice (voice.id)}
 								<li>
 									<VoiceCard
@@ -370,23 +386,28 @@
 			{#if showPresetSection}
 				<section class="mt-6" aria-labelledby="built-in-presets">
 					<div class="mb-2 flex items-baseline justify-between gap-3">
-						<h2 id="built-in-presets" class="text-[13px] font-medium text-ink">
+						<h2 id="built-in-presets" class="section-heading">
 							Built-in presets
 							<span class="metric ml-1 text-[11px] text-ink-muted">{allPresets.length}</span>
 						</h2>
-						<p class="text-[11px] text-ink-muted">
-							One card per speaker, from the engine manifests.
-						</p>
 					</div>
 					{#if presets.length === 0}
-						<div class="rounded-panel border border-rule bg-surface px-4 py-6">
-							<p class="max-w-[70ch] text-[12px] leading-5 text-ink-secondary">
-								No preset speakers are declared by the installed engines. Presets appear when a
-								manifest lists <code class="metric">preset_speakers</code> for a custom-voice model.
-							</p>
-						</div>
+						<EmptyState
+							title={query.trim() ? 'No presets match your search' : 'No presets available'}
+							description={query.trim()
+								? 'Try another speaker or engine name.'
+								: 'Presets appear here when an engine declares built-in speakers.'}
+						>
+							{#if query.trim()}
+								<button type="button" class="btn btn-sm" onclick={() => (query = '')}
+									>Clear search</button
+								>
+							{/if}
+						</EmptyState>
 					{:else}
-						<ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+						<ul
+							class="grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr))] gap-3"
+						>
 							{#each presets as preset (preset.presetId)}
 								<li>
 									<PresetCard

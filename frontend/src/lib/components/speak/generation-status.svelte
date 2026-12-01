@@ -26,7 +26,7 @@
 
 {#if speak.phase !== 'idle'}
 	<div
-		class="rounded-control border border-rule bg-surface px-3 py-2"
+		class="mt-3 rounded-control border border-rule bg-surface px-3 py-2"
 		aria-live="polite"
 		aria-atomic="true"
 	>

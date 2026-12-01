@@ -119,16 +119,24 @@ class CloneStore {
 		const saved = this.savedVoiceId !== null;
 		this.reset();
 		this.open = false;
-		if (draft && !saved) {
-			try {
-				await deleteDraft(draft.draftId);
-			} catch {
-				// An expired draft is already gone; nothing else to clean up.
-			}
+		if (draft && !saved) await this.releaseDraft(draft.draftId);
+	}
+
+	async replaceSample(): Promise<void> {
+		const { draft, mode, target } = this;
+		this.begin(mode, target);
+		if (draft) await this.releaseDraft(draft.draftId);
+	}
+
+	private async releaseDraft(draftId: string): Promise<void> {
+		try {
+			await deleteDraft(draftId);
+		} catch {
+			// The daemon expires drafts that could not be released.
 		}
 	}
 
-	reset(): void {
+	private reset(): void {
 		this.task?.abort();
 		this.task = null;
 		this.mode = 'create';
@@ -271,6 +279,7 @@ class CloneStore {
 
 	async save(): Promise<boolean> {
 		if (!this.draft || !this.canSave) return false;
+		const { draftId } = this.draft;
 		this.saving = true;
 		this.saveError = null;
 		const trim = { startSec: this.trimStart, endSec: this.trimEnd };
@@ -278,7 +287,7 @@ class CloneStore {
 			if (this.mode === 'add-sample' && this.target) {
 				await addVoiceSample({
 					voiceId: this.target.id,
-					draftId: this.draft.draftId,
+					draftId,
 					trim,
 					refText: this.transcript.trim(),
 					xVectorOnly: this.xVectorOnly,
@@ -290,7 +299,7 @@ class CloneStore {
 			} else {
 				const created = await createVoiceFromDraft({
 					name: this.name.trim(),
-					draftId: this.draft.draftId,
+					draftId,
 					trim,
 					refText: this.transcript.trim(),
 					xVectorOnly: this.xVectorOnly,
@@ -301,6 +310,7 @@ class CloneStore {
 				this.savedVoiceId = created.id;
 				toasts.success('Voice saved', `“${created.name}” is in your library.`);
 			}
+			await this.releaseDraft(draftId);
 			await studio.refreshVoices();
 			return true;
 		} catch (error) {

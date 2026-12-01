@@ -54,6 +54,7 @@ from ..schemas import (
     ErrorCode,
     ErrorResponse,
 )
+from ..script_store import ScriptStore
 from ..security import is_loopback_client
 from ..voice_drafts import VoiceDraftStore
 from ..voice_store import VoiceStore
@@ -134,6 +135,7 @@ class AppContext:
             quota_bytes=settings.voice_draft_quota_bytes,
         )
         self.history = HistoryStore(settings.history_dir, max_items=settings.history_max_items)
+        self.scripts = ScriptStore(settings.data_dir / "scripts.sqlite3")
         self.captures = CaptureStore(
             settings.captures_dir,
             max_items=settings.capture_max_items,
@@ -156,6 +158,7 @@ class AppContext:
     def prune_retention(self) -> dict[str, int]:
         """Prune all bounded stores and unreferenced old artifacts."""
         from ..artifact_store import prune_artifacts
+        from ..services.dub_service import uploaded_dub_artifact_ids
 
         self.jobs.prune()
         self.drafts.prune()
@@ -163,7 +166,7 @@ class AppContext:
         self.history.prune()
         removed = prune_artifacts(
             self.settings.artifacts_dir,
-            referenced_ids=self.history.artifact_ids(),
+            referenced_ids=self.history.artifact_ids() | uploaded_dub_artifact_ids(self),
             ttl_seconds=self.settings.artifact_ttl_seconds,
         )
         return {"artifacts": removed}
@@ -389,10 +392,12 @@ def create_app(*, settings: Settings | None = None, mount_mcp: bool = True) -> F
         routes_asr,
         routes_bindings,
         routes_captures,
+        routes_dubs,
         routes_engines,
         routes_events,
         routes_history,
         routes_openai,
+        routes_scripts,
         routes_settings,
         routes_stream,
         routes_voice_drafts,
@@ -406,7 +411,9 @@ def create_app(*, settings: Settings | None = None, mount_mcp: bool = True) -> F
         routes_voices,
         routes_voice_drafts,
         routes_history,
+        routes_scripts,
         routes_captures,
+        routes_dubs,
         routes_events,
         routes_settings,
         routes_engines,

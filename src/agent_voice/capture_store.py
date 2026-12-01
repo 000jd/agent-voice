@@ -16,7 +16,9 @@ from .schemas import (
     AgentVoiceError,
     CaptureDetail,
     CaptureSummary,
+    ChapterList,
     ErrorCode,
+    SubtitleCue,
     TranscribeSegment,
 )
 
@@ -96,7 +98,12 @@ class CaptureStore:
         payload = self._read(capture_id)
         segments = [TranscribeSegment(**segment) for segment in payload.get("segments", [])]
         base = {k: payload[k] for k in CaptureSummary.model_fields if k in payload}
-        return CaptureDetail(**base, segments=segments, full_segments_available=True)
+        return CaptureDetail(
+            **base,
+            segments=segments,
+            full_segments_available=True,
+            subtitle_revision=payload.get("subtitle_revision", 0),
+        )
 
     def save(
         self,
@@ -116,6 +123,7 @@ class CaptureStore:
     ) -> CaptureSummary:
         capture_id = self._capture_id(media_sha256, engine_id, model_alias, language)
         target = self._dir(capture_id)
+        previous = self._read(capture_id) if self._meta_path(capture_id).is_file() else {}
         target.mkdir(parents=True, exist_ok=True)
         audio_target = target / "audio.wav"
         shutil.copyfile(audio_path, audio_target)
@@ -137,6 +145,15 @@ class CaptureStore:
             "segments": [segment.model_dump(mode="json") for segment in segments],
             "transcript_edited": False,
         }
+        for key in ("created_at", "title", "chapter_list", "subtitle_revision"):
+            if key in previous:
+                payload[key] = previous[key]
+        if previous.get("transcript_edited"):
+            payload["transcript"] = previous["transcript"]
+            payload["transcript_edited"] = True
+        if previous.get("subtitle_revision", 0) > 0:
+            for key in ("segments", "segments_count", "segments_omitted"):
+                payload[key] = previous[key]
         self._write(capture_id, payload)
         self.prune()
         return self.summary(capture_id)
@@ -188,7 +205,15 @@ class CaptureStore:
         next_cursor = page[-1].id if len(items) > limit and page else None
         return page, next_cursor
 
-    def patch(self, capture_id: str, *, transcript: str | None, title: str | None) -> CaptureDetail:
+    def patch(
+        self,
+        capture_id: str,
+        *,
+        transcript: str | None,
+        title: str | None,
+        cues: list[SubtitleCue] | None = None,
+        subtitle_revision: int | None = None,
+    ) -> CaptureDetail:
         payload = self._read(capture_id)
         if transcript is not None:
             if len(transcript) > self.max_transcript_chars:
@@ -209,8 +234,56 @@ class CaptureStore:
                     "Use a short descriptive title.",
                 )
             payload["title"] = title
+        if cues is not None:
+            revision = payload.get("subtitle_revision", 0)
+            if subtitle_revision != revision:
+                raise AgentVoiceError(
+                    ErrorCode.EDIT_CONFLICT,
+                    "The saved subtitles changed.",
+                    "Reload the capture before saving your subtitle edits.",
+                )
+            if sum(len(cue.text) for cue in cues) > self.max_transcript_chars:
+                raise AgentVoiceError(
+                    ErrorCode.TEXT_TOO_LONG, "Subtitle text exceeds the capture limit."
+                )
+            duration = payload["duration_sec"]
+            previous_start = 0.0
+            original = payload.get("segments", [])
+            segments = []
+            for index, cue in enumerate(cues):
+                if (
+                    not cue.text.strip()
+                    or cue.start_sec >= cue.end_sec
+                    or cue.start_sec < previous_start
+                    or cue.end_sec > duration + 0.001
+                ):
+                    raise AgentVoiceError(
+                        ErrorCode.BAD_REQUEST,
+                        f"Cue {index + 1} has invalid timing or text.",
+                        "Use chronological starts and an end time within the recording.",
+                    )
+                segment = {"index": index, **cue.model_dump()}
+                if index < len(original) and all(
+                    segment[key] == original[index].get(key)
+                    for key in ("start_sec", "end_sec", "text")
+                ):
+                    segment["words"] = original[index].get("words", [])
+                segments.append(segment)
+                previous_start = cue.start_sec
+            payload["segments"] = segments
+            payload["segments_count"] = len(segments)
+            payload["segments_omitted"] = 0
+            payload["subtitle_revision"] = revision + 1
         self._write(capture_id, payload)
         return self.detail(capture_id)
+
+    def set_chapters(self, capture_id: str, chapters: ChapterList) -> ChapterList:
+        payload = self._read(capture_id)
+        current = ChapterList.model_validate(payload.get("chapter_list", {}))
+        updated = chapters.revised(current.revision, payload["duration_sec"])
+        payload["chapter_list"] = updated.model_dump()
+        self._write(capture_id, payload)
+        return updated
 
     def export_segments(self, capture_id: str) -> list[TranscribeSegment]:
         payload = self._read(capture_id)

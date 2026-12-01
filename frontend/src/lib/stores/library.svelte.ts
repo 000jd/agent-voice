@@ -39,20 +39,23 @@ class LibraryStore {
 	items = $state<HistoryItem[]>([]);
 	captures = $state<CaptureSummary[]>([]);
 	loading = $state(true);
+	loadingMore = $state(false);
 	error = $state<ApiErrorPayload | null>(null);
 	historyCursor = $state<string | null>(null);
 	captureCursor = $state<string | null>(null);
 	busyId = $state<string | null>(null);
+	private revision = 0;
 
 	get rows(): LibraryRow[] {
-		const showCaptures = this.filter === 'all' || this.filter === 'transcribe';
-		const rows: LibraryRow[] = this.items.map((item) => ({
-			kind: 'history' as const,
-			id: `history:${item.id}`,
-			createdAt: item.createdAt,
-			item
-		}));
-		if (showCaptures) {
+		const rows: LibraryRow[] = this.items
+			.filter((item) => !this.showCaptures || !item.captureId)
+			.map((item) => ({
+				kind: 'history',
+				id: `history:${item.id}`,
+				createdAt: item.createdAt,
+				item
+			}));
+		if (this.showCaptures) {
 			for (const capture of this.captures) {
 				rows.push({
 					kind: 'capture',
@@ -69,8 +72,8 @@ class LibraryStore {
 		return this.historyCursor !== null || this.captureCursor !== null;
 	}
 
-	get isEmpty(): boolean {
-		return !this.loading && this.rows.length === 0;
+	private get showCaptures(): boolean {
+		return this.filter === 'all' || this.filter === 'transcribe';
 	}
 
 	private queryParams(): { kind: HistoryKind | null; favorite: boolean } {
@@ -80,7 +83,9 @@ class LibraryStore {
 	}
 
 	async refresh(): Promise<void> {
+		const revision = ++this.revision;
 		this.loading = true;
+		this.loadingMore = false;
 		this.error = null;
 		const { kind, favorite } = this.queryParams();
 		try {
@@ -91,44 +96,56 @@ class LibraryStore {
 					favorite: favorite ? true : null,
 					q: this.query
 				}),
-				listCaptures({ limit: PAGE_SIZE, q: this.query })
+				this.showCaptures ? listCaptures({ limit: PAGE_SIZE, q: this.query }) : null
 			]);
+			if (revision !== this.revision) return;
 			this.items = history.items;
 			this.historyCursor = history.nextCursor;
-			this.captures = captures.items;
-			this.captureCursor = captures.nextCursor;
+			this.captures = captures?.items ?? [];
+			this.captureCursor = captures?.nextCursor ?? null;
 		} catch (error) {
-			this.error = describeApiError(error);
+			if (revision === this.revision) {
+				this.items = [];
+				this.captures = [];
+				this.historyCursor = null;
+				this.captureCursor = null;
+				this.error = describeApiError(error);
+			}
 		} finally {
-			this.loading = false;
+			if (revision === this.revision) this.loading = false;
 		}
 	}
 
 	async loadMore(): Promise<void> {
+		if (this.loading || this.loadingMore || !this.hasMore) return;
+		const revision = this.revision;
 		const { kind, favorite } = this.queryParams();
+		this.loadingMore = true;
+		this.error = null;
 		try {
-			if (this.historyCursor) {
-				const page = await listHistory({
-					limit: PAGE_SIZE,
-					cursor: this.historyCursor,
-					kind,
-					favorite: favorite ? true : null,
-					q: this.query
-				});
-				this.items = [...this.items, ...page.items];
-				this.historyCursor = page.nextCursor;
-			}
-			if (this.captureCursor) {
-				const page = await listCaptures({
-					limit: PAGE_SIZE,
-					cursor: this.captureCursor,
-					q: this.query
-				});
-				this.captures = [...this.captures, ...page.items];
-				this.captureCursor = page.nextCursor;
-			}
+			const [history, captures] = await Promise.all([
+				this.historyCursor
+					? listHistory({
+							limit: PAGE_SIZE,
+							cursor: this.historyCursor,
+							kind,
+							favorite: favorite ? true : null,
+							q: this.query
+						})
+					: null,
+				this.captureCursor
+					? listCaptures({ limit: PAGE_SIZE, cursor: this.captureCursor, q: this.query })
+					: null
+			]);
+			if (revision !== this.revision) return;
+			this.items = [...this.items, ...(history?.items ?? [])];
+			this.captures = [...this.captures, ...(captures?.items ?? [])];
+			this.historyCursor = history?.nextCursor ?? null;
+			this.captureCursor = captures?.nextCursor ?? null;
 		} catch (error) {
-			this.error = describeApiError(error);
+			if (revision === this.revision) this.error = describeApiError(error);
+		} finally {
+			if (revision === this.revision) this.loadingMore = false;
 		}
 	}
 
@@ -146,7 +163,10 @@ class LibraryStore {
 		this.busyId = item.id;
 		try {
 			const updated = await favoriteHistoryItem(item.id);
-			this.items = this.items.map((entry) => (entry.id === updated.id ? updated : entry));
+			this.items =
+				this.filter === 'favorite' && !updated.favorite
+					? this.items.filter((entry) => entry.id !== updated.id)
+					: this.items.map((entry) => (entry.id === updated.id ? updated : entry));
 		} catch (error) {
 			toasts.error('Could not update the favourite', describeApiError(error).message);
 		} finally {

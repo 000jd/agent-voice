@@ -17,7 +17,11 @@
 
 	function readRailCollapsed(): boolean {
 		if (typeof localStorage === 'undefined') return false;
-		return localStorage.getItem('agent-voice-rail-collapsed') === '1';
+		try {
+			return localStorage.getItem('agent-voice-rail-collapsed') === '1';
+		} catch {
+			return false;
+		}
 	}
 
 	function persistRail(collapsed: boolean): void {
@@ -51,7 +55,17 @@
 			return;
 		}
 		if (event.code === 'Space' && !event.repeat && !modified) {
-			if (editable(event.target) || palette.open || helpOpen) return;
+			if (
+				editable(event.target) ||
+				palette.open ||
+				helpOpen ||
+				event.defaultPrevented ||
+				(event.target instanceof Element &&
+					event.target.closest(
+						'button, a, summary, [role="button"], [role="slider"], [role="dialog"]'
+					))
+			)
+				return;
 			if (!player.active) return;
 			event.preventDefault();
 			player.toggle();
