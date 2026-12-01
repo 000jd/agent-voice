@@ -522,16 +522,13 @@ same daemon; Python users never need Node or Bun to install or run `agent-voice`
 - **Models** and **Settings** show engine availability, manage model weights, and
   provide diagnostics and daemon preferences.
 
-<details>
-<summary>Studio workflow screenshots</summary>
+### Studio workflow screenshots
 
 ![Chaptered audiobook with two voices, an approved take, and the M4B download control](demo/audiobook.png)
 
 ![Dubbing review with timed source and dub controls and an overrun warning](demo/dubbing.png)
 
 ![Voice finishing dialog with bass, treble, compression, and original and finished previews](demo/voice-finishing.png)
-
-</details>
 
 For frontend development:
 
