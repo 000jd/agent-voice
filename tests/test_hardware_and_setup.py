@@ -119,11 +119,11 @@ PROFILES: dict[str, HardwareProfile] = {
 EXPECTED_DEFAULTS: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "nvidia-16gb": (
         "nvidia-gpu",
-        (("qwen3_tts_fast", "cuda"), ("kokoro", "cpu"), ("phonon", "cpu")),
+        (("qwen3_tts_fast", "cuda"), ("kokoro", "cuda"), ("phonon", "cpu")),
     ),
     "nvidia-6gb": (
         "nvidia-gpu",
-        (("qwen3_tts_fast", "cuda"), ("kokoro", "cpu"), ("phonon", "cpu")),
+        (("qwen3_tts_fast", "cuda"), ("kokoro", "cuda"), ("phonon", "cpu")),
     ),
     "apple-silicon": ("apple-silicon", (("kokoro", "cpu"), ("phonon", "cpu"))),
     "amd-rocm": ("cpu-only", (("kokoro", "cpu"), ("phonon", "cpu"))),
@@ -168,16 +168,22 @@ def _engine_tree(root: Path) -> Path:
         if raw.get("venv_python") is None:
             # mock / mock_asr: dependency-free, no project at all.
             continue
-        device = raw.get("default_device") or "cpu"
-        (target / "pyproject.toml").write_text(
-            f'[project]\nname = "{source.name}"\n\n[tool.agent-voice]\ndevice = "{device}"\n',
-            encoding="utf-8",
-        )
-        (target / "uv.lock").write_text(
-            f"# resolved for {device}\nsource = "
-            f'"https://download.pytorch.org/whl/{CANONICAL_CHANNEL[device]}"\n',
-            encoding="utf-8",
-        )
+        default = raw.get("default_device") or "cpu"
+        canonical = setup_wizard.project_device(source / "pyproject.toml") or default
+        projects = [(target, canonical)]
+        if default != canonical:
+            projects.append((target / "variants" / default, default))
+        for project, device in projects:
+            project.mkdir(parents=True, exist_ok=True)
+            (project / "pyproject.toml").write_text(
+                f'[project]\nname = "{source.name}"\n\n[tool.agent-voice]\ndevice = "{device}"\n',
+                encoding="utf-8",
+            )
+            (project / "uv.lock").write_text(
+                f"# resolved for {device}\nsource = "
+                f'"https://download.pytorch.org/whl/{CANONICAL_CHANNEL[device]}"\n',
+                encoding="utf-8",
+            )
     return root
 
 
@@ -453,8 +459,7 @@ def test_resolve_device_falls_back_to_the_manifest_default(tmp_path: Path) -> No
         "qwen3_tts_fast", registry.get("qwen3_tts_fast").manifest, settings, NVIDIA_16GB
     )
 
-    # kokoro's manifest default is cpu even on a CUDA host: it holds 0 MB.
-    assert kokoro == "cpu"
+    assert kokoro == "cuda"
     assert fast == "cuda"
 
 
@@ -584,7 +589,7 @@ def test_setup_dry_run_does_not_read_or_add_a_repo_env(
     assert f".env: {home / '.env'}" in result.output
     assert "add    DATA_DIR=" in result.output
     # cpu-only pins the CPU engines even on this NVIDIA host.
-    assert "kokoro" in result.output
+    assert "kokoro=cpu" in result.output
     assert "qwen3_tts_fast" not in result.output.split("selected for install")[1]
 
 

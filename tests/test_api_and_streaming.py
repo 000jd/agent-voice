@@ -684,8 +684,8 @@ def test_engines_expose_the_device_contract(client):
     assert mock["supported_devices"] == ["cpu"]
 
     kokoro = by_id["kokoro"]
-    assert kokoro["device"] == "cpu", "the scheduling class must not claim the GPU slot"
-    assert kokoro["default_device"] == "cpu"
+    assert kokoro["device"] == "gpu"
+    assert kokoro["default_device"] == "cuda"
     assert kokoro["supported_devices"] == ["cpu", "cuda", "mps"]
 
     fast = by_id["qwen3_tts_fast"]

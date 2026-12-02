@@ -619,6 +619,7 @@ def plan_setup(
     explicit_device = device != "auto"
     global_device: DevicePreference = device if explicit_device else configured_device
     policy = _DevicePolicy(device=global_device)
+    resolution_host = _cpu_only(hardware) if profile == "cpu-only" else hardware
 
     wanted = _split_engines(engines)
     pool = list(recommended) + list(optional)
@@ -669,7 +670,7 @@ def plan_setup(
         else:
             try:
                 resolved = hwlib.resolve_device(
-                    choice.engine_id, manifest, policy, hardware
+                    choice.engine_id, manifest, policy, resolution_host
                 )
             except AgentVoiceError as exc:
                 warnings.append(f"{choice.engine_id}: {exc.message} — skipped")

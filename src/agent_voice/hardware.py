@@ -38,7 +38,8 @@ GpuKind = Literal["nvidia", "amd", "apple"]
 
 # The single support matrix. Update it only with a line in the Phase 0 report.
 DEVICE_SUPPORT: dict[str, dict[ComputeDevice, SupportLevel]] = {
-    "kokoro": {"cpu": "verified", "cuda": "experimental", "mps": "experimental"},
+    "libra_tts": {"cpu": "experimental", "cuda": "verified"},
+    "kokoro": {"cpu": "verified", "cuda": "verified", "mps": "experimental"},
     "phonon": {"cpu": "verified", "mps": "experimental"},
     "qwen3_tts": {
         # Wave 0 ran both the model path and the shipped worker over real IPC on
@@ -378,7 +379,7 @@ def recommend_profile(hw: HardwareProfile) -> SetupRecommendation:
     if hw.accelerator == "cuda" and (hw.gpu_vram_gb or 0) >= 8:
         engines = [
             _engine("qwen3_tts_fast", "cuda", ("1.7b-base", "1.7b-custom")),
-            _engine("kokoro", "cpu", ("kokoro-82m",)),
+            _engine("kokoro", "cuda", ("kokoro-82m",)),
             _engine("phonon", "cpu", ("phonon-2.5",)),
         ]
         profile = "nvidia-gpu"
@@ -390,7 +391,7 @@ def recommend_profile(hw: HardwareProfile) -> SetupRecommendation:
                 ("0.6b-base", "0.6b-custom"),
                 note="4-7 GB VRAM class; the 1.7B aliases may not fit",
             ),
-            _engine("kokoro", "cpu", ("kokoro-82m",)),
+            _engine("kokoro", "cuda", ("kokoro-82m",)),
             _engine("phonon", "cpu", ("phonon-2.5",)),
         ]
         profile = "nvidia-gpu"

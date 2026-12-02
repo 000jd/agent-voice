@@ -84,8 +84,17 @@ packaged UI without making Python users install Node."
 
 ## [Unreleased]
 
+### Added
+
+- Libra TTS 0.1.1 with eight preset voices, sixteen languages and named
+  speaking styles. CUDA is verified on the RTX 4060 Ti. The ONNX CPU
+  variant is experimental.
+
 ### Changed
 
+- Kokoro defaults to CUDA on NVIDIA hosts. Automatic engine installs use
+  the same device resolution as the daemon. The CPU-only setup profile
+  still selects CPU variants on NVIDIA hosts.
 - The initial pre-release Studio preview (cobalt, grouped rail plus top tabs, table
   library, session-only history, inbox-path cloning) was replaced before release by
   the Pressroom Studio documented above. The preview was never released; no

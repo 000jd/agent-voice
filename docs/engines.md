@@ -5,27 +5,26 @@ An **engine** is a plugin directory under `engines/<engine_id>/` containing an
 never imports model code; it spawns a worker lazily, routes work to it, and reaps
 it when idle. Adding an engine never requires touching the daemon.
 
-Six engines ship, in **two kinds**:
+Seven engines ship, in **two kinds**:
 
 | Engine id | Kind | Scheduling | Backend | Venv | Streaming | When to use |
 |---|---|---|---|---|---|---|
 | `qwen3_tts_fast` | `tts` | `gpu` | `faster-qwen3-tts` (CUDA graphs) | own `uv` venv | native PCM | default GPU; fastest, real streaming. **CUDA only** |
 | `qwen3_tts` | `tts` | `gpu` | `qwen-tts` (official) | own `uv` venv | emulated | GPU fallback when graph capture misbehaves; also the CPU/MPS/ROCm engine |
-| `kokoro` | `tts` | `cpu` | `kokoro==0.9.4` (CPU PyTorch) | own `uv` venv | native PCM | **no GPU** on its shipped `cpu` variant: 82M, 24 kHz, 3.4–5.2× real time |
+| `kokoro` | `tts` | resolved device | `kokoro==0.9.4` | own `uv` venv | native PCM | English preset voices, CUDA default on NVIDIA, verified CPU fallback |
+| `libra_tts` | `tts` | resolved device | `libra-tts==0.1.1` | own `uv` venv | emulated | Eight preset voices, sixteen languages, CUDA default on NVIDIA |
 | `mock` | `tts` | `cpu` | built-in tone generator | core interpreter | native PCM | CPU-only testing of the full routing surface |
 | `phonon` | `asr` | `cpu` | `fermion-research==0.2.15` | own `uv` venv | — | **no GPU**: real transcription, 25 languages, ≈42–48× real time |
 | `mock_asr` | `asr` | `cpu` | built-in synthetic transcript | core interpreter | — | testing transcription with no deps |
 
-`kokoro` and `mock` declare `device: cpu` in their manifests, so neither takes the
-single-GPU-owner slot and neither is killed by the VRAM-pressure reaper. Before v0.6.0
-they inherited `gpu` and took that slot while holding 0 MB — a scheduling bug, now fixed.
+The manager schedules work using the resolved runtime device. A worker that
+resolves to CPU runs outside the GPU slot and is exempt from the VRAM-pressure reaper.
 
 The two Qwen backends need **mutually exclusive** dependency universes
 (`transformers==4.57.3` for `qwen-tts`, `transformers==5.15.1` for
 `faster-qwen3-tts`), which is why they are separate plugins with separate venvs.
-They cannot share an environment. `kokoro` is separate for a different reason: its
-shipped venv pins CPU-only torch, so it cannot see a CUDA device even on a GPU box.
-`phonon` is separate for that same reason plus the opposite job.
+They cannot share an environment. Kokoro also has separate CPU and CUDA
+dependency sets. Libra uses ONNX Runtime on CPU and PyTorch on CUDA.
 
 ## Two manifest fields: `kind` and `device`
 
@@ -35,7 +34,7 @@ manifest keeps loading unchanged:
 | Field | Values | What it decides |
 |---|---|---|
 | `kind` | `tts` (default) · `asr` | Which IPC method the daemon calls — `synthesize`/`stream_pcm` versus `transcribe` — and which conformance table `engines test` walks. Routing refuses a wrong-kind request with `BAD_REQUEST` before a worker spawns |
-| `device` | `gpu` (default) · `cpu` | **Scheduling**, not routing. A `cpu` engine is exempt from the single-GPU-owner slot: `_begin_job` never acquires it, so a transcription runs while a TTS model is resident instead of evicting it. The VRAM-pressure reaper also leaves `cpu` workers alone |
+| `device` | `gpu` (default) · `cpu` | Declared scheduling class. The manager uses the resolved runtime device to determine whether a worker takes the GPU slot |
 
 v0.6.0 adds two **runtime-device** fields alongside them, and they are deliberately not
 the same field:
@@ -64,6 +63,8 @@ they hold — and the variants are different dependency sets by construction:
 | `kokoro` canonical (`cpu`) | `2.15.0+cpu` | — | `https://download.pytorch.org/whl/cpu` |
 | `kokoro` `variants/cuda` | `2.11.0+cu128` | — | `https://download.pytorch.org/whl/cu128` |
 | `kokoro` `variants/mps` | `2.15.0` (PyPI, `macosx_14_0_arm64`) | — | PyPI |
+| `libra_tts` canonical (`cpu`) | — (ONNX Runtime) | — | PyPI |
+| `libra_tts` `variants/cuda` | `2.11.0+cu128` | — | `https://download.pytorch.org/whl/cu128` |
 | `phonon` canonical (`cpu`) | `2.15.0+cpu` | — | `https://download.pytorch.org/whl/cpu` |
 | `phonon` `variants/mps` | `2.15.0` (PyPI, `macosx_14_0_arm64`) | — | PyPI + `fermion-research[mlx]` |
 | `qwen3_tts` `variants/rocm` (measured) | `2.15.0+rocm7.14` | `2.11.1+rocm7.14` | `https://download.pytorch.org/whl/rocm7.14` |
@@ -161,7 +162,7 @@ Consequences worth knowing:
 
 ```bash
 agent-voice engines install qwen3_tts --device cpu                 # verified pair
-agent-voice engines install kokoro --device cuda --experimental    # experimental pair
+agent-voice engines install kokoro --device cuda
 agent-voice engines install qwen3_tts --device cuda                # the canonical project
 ```
 
@@ -199,7 +200,8 @@ report; **experimental** = wired, lock producible, never run on that hardware;
 
 | Engine | `cpu` | `cuda` | `mps` | `rocm` |
 |---|---|---|---|---|
-| `kokoro` | **verified here** | experimental | experimental | unsupported |
+| `kokoro` | **verified here** | **verified here** | experimental | unsupported |
+| `libra_tts` | experimental | **verified here** | unsupported | unsupported |
 | `phonon` | **verified here** | unsupported — container only | experimental | unsupported |
 | `qwen3_tts` | **verified here** | **verified here** | experimental | experimental |
 | `qwen3_tts_fast` | unsupported — CUDA-only package | **verified here** | unsupported | unsupported |
@@ -268,7 +270,7 @@ it can do:
 
 Kokoro adds a fourth engine with a single checkpoint: `kokoro-82m` in
 `custom_voice` mode, `est_vram_gb: 0.0`, eight preset speakers and no clone or
-design mode — see [Kokoro-82M](#kokoro-82m-the-cpu-engine).
+design mode. See [Kokoro-82M](#kokoro-82m) and [Libra TTS](#libra-tts).
 
 The `mode` field is the routing contract:
 
@@ -404,18 +406,13 @@ uv run agent-voice voices design narrator \
 Measured with the official `qwen3_tts` backend, not `qwen3_tts_fast`. Full
 numbers and dependency findings: [phase0-report.md](phase0-report.md).
 
-## Kokoro-82M: the CPU engine
+## Kokoro-82M
 
-`kokoro` is the zero-GPU engine: a real neural TTS model (82M parameters,
-Apache-2.0) that runs on the CPU at 3.4–5.2× real time, uses **0 MB of VRAM** and
-emits native 24 kHz mono audio. On its shipped `cpu` variant nothing about it touches
-CUDA: the manifest declares `device: cpu` and `supported_devices: [cpu, cuda, mps]`, the
-engine venv installs torch from the `pytorch-cpu` index, and the worker sets
-`CUDA_VISIBLE_DEVICES=""` before importing torch and passes `device="cpu"` to
-`KPipeline` (whose default would auto-select CUDA on a GPU box). The `cuda` and `mps`
-variants are **experimental**: they swap the venv for a GPU build, make
-`CUDA_VISIBLE_DEVICES=""` conditional, pass the resolved device through, and report real
-memory instead of 0 MB.
+`kokoro` emits native 24 kHz mono audio and defaults to CUDA on NVIDIA hosts.
+The CPU variant runs at 3.4–5.2× real time on the reference host and uses
+**0 MB of VRAM**. It installs torch from the `pytorch-cpu` index, hides CUDA
+before importing torch, and passes `device="cpu"` to `KPipeline`. The CUDA
+and MPS variants pass the resolved device through and report device memory.
 
 | | |
 |---|---|
@@ -423,7 +420,7 @@ memory instead of 0 MB.
 | Backend | `kokoro==0.9.4` (Apache-2.0), CPU-only PyTorch on the `cpu` variant, `engines/kokoro/.venv` |
 | Weights | 363 MB repo, 327 MB `kokoro-v1_0.pth`, fetched through the HF cache |
 | Native rate | 24,000 Hz mono int16 — no resampling |
-| Devices | `cpu` **verified here** · `cuda` experimental · `mps` experimental · `rocm` unsupported |
+| Devices | `cpu` **verified here** · `cuda` **verified here** · `mps` experimental · `rocm` unsupported |
 | VRAM | **0 MB on `device=cpu`**: `gpu_vram_mb: 0`, `torch.version.cuda is None`, no `nvidia-*` wheel |
 | Modes | `custom_voice` only — no clone, no design, no `instruct` |
 | Languages | `Auto`, `English` |
@@ -491,6 +488,28 @@ extras and an espeak-ng verification pass. The lighter `kokoro-onnx` backend is
 documented as the alternative but is not shipped: its weights are GitHub release
 assets, not Hugging Face ones, so `models download` and `hf_model_downloaded()`
 would need a custom downloader.
+
+## Libra TTS
+
+`libra_tts` uses the `libra-tts-0.3b` checkpoint from [Ekam/Libra-TTS](https://huggingface.co/Ekam/Libra-TTS).
+It speaks with preset voices and supports a named style through `instruct`.
+
+| | |
+|---|---|
+| Voices | `nina`, `sofia`, `aliya`, `maya`, `omar`, `jon`, `bob`, `sam` |
+| Languages | English, Chinese, Japanese, Korean, German, French, Spanish, Italian, Portuguese, Russian, Arabic, Hindi, Punjabi, Bengali, Urdu, Indonesian |
+| Styles | `warm`, `cheerful`, `excited`, `sad`, `frightened`, `calm`, `serious`, `wry`, `tender`, `whispering`, `dramatic`, `documentary` |
+| Mode | `custom_voice` |
+| Output | 24 kHz mono WAV, or emulated PCM streaming once synthesis finishes |
+
+Every preset speaks every language. Use an explicit language for Latin-script
+text other than English. `Auto` detects the script and treats Latin script
+as English. The public backend API completes a running decode before returning.
+
+On NVIDIA, `agent-voice engines install libra_tts` installs the verified CUDA
+variant. For ONNX Runtime on CPU, run
+`agent-voice engines install libra_tts --device cpu --experimental` and set
+`AGENT_VOICE_DEVICES=libra_tts=cpu` if the host also supports CUDA.
 
 ## Phonon: the CPU ASR engine
 

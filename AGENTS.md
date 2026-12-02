@@ -13,10 +13,11 @@ Python runtime stay headless and never require Node.
 - **Isolated per-engine venvs.** Each engine is a directory under `engines/<engine_id>/` with an
   `engine.yaml` manifest and a `worker.py`, installed into its own `uv` venv. Two engines that
   need mutually exclusive dependency sets coexist without conflict.
-- **Six engines, two kinds.** `kind: tts` speaks, `kind: asr` listens, and the
-  manifest declares which. Four TTS engines: `qwen3_tts_fast` (CUDA graphs) and
-  `qwen3_tts` (official) on the GPU, `kokoro` (`kokoro==0.9.4`, CPU-only torch) and
-  `mock` on the CPU. Two ASR engines: `phonon` (`fermion-research==0.2.15`, 25
+- **Seven engines, two kinds.** `kind: tts` speaks, `kind: asr` listens, and the
+  manifest declares which. Five TTS engines: `qwen3_tts_fast` (CUDA graphs),
+  `qwen3_tts` (official), `kokoro` (English presets), `libra_tts` (eight presets,
+  sixteen languages and named styles), and `mock` on CPU. The real TTS engines
+  default to CUDA on NVIDIA hosts. Two ASR engines: `phonon` (`fermion-research==0.2.15`, 25
   languages, 0 MB VRAM) and `mock_asr` (dependency-free, timed synthetic
   transcript). Kokoro is preset-timbre only (`voice_clone: false`,
   `voice_design: false`, `instruct_control: false`) and on its shipped `cpu` variant
@@ -24,10 +25,9 @@ Python runtime stay headless and never require Node.
   `device="cpu"` on `KPipeline`, `gpu_vram_mb: 0`.
 - **`kind` routes, `device` schedules.** `kind` picks the IPC method
   (`synthesize`/`stream_pcm` vs `transcribe`) and the `engines test` table;
-  `device: cpu` makes an engine **exempt from the single-GPU-owner slot**, so a
-  transcription runs next to a resident TTS model instead of evicting it, and the
-  VRAM-pressure reaper leaves it alone. Both default to the v0.4 behaviour (`tts`,
-  `gpu`), which is why every older manifest still loads.
+  the resolved runtime device controls scheduling. A worker resolved to CPU
+  is **exempt from the single-GPU-owner slot** and the VRAM-pressure reaper.
+  The manifest fields retain their v0.4 defaults (`tts`, `gpu`).
 - **`device` schedules; `supported_devices`/`default_device` describe the backend.** They
   are different fields on purpose. Runtime devices are `cpu` · `cuda` · `mps` · `rocm`,
   resolved per engine as `AGENT_VOICE_DEVICES[engine]` → non-`auto`
@@ -62,7 +62,8 @@ Python runtime stay headless and never require Node.
   two `clone` (`1.7b-base`, `0.6b-base`), two `custom_voice` (`1.7b-custom`, `0.6b-custom`, nine
   `preset_speakers`, `supports_instruct` on the 1.7B only) and one `voice_design`
   (`1.7b-design`). Routing picks a model by `mode`, so a `speaker=` request never lands on a
-  checkpoint that can only clone. Kokoro adds one `custom_voice` model with eight voices.
+  checkpoint that can only clone. Kokoro and Libra each add one `custom_voice`
+  model with eight voices.
 - **IPC v1 is a frozen contract.** Length-prefixed, multiplexed frames over a Unix domain socket
   (loopback TCP on Windows). Correlation ids let `cancel` and `health` land while a decode is
   running. See `src/agent_voice/ipc/protocol.py` and `src/agent_voice/ipc/transport.py` — do not
@@ -95,7 +96,8 @@ AGENT_VOICE_RUN_GPU_TESTS=1 uv run pytest -v -m gpu -o addopts=""
 # end-to-end IPC v1 conformance against a live worker (~1 s, no GPU)
 .venv/bin/agent-voice engines test mock
 .venv/bin/agent-voice engines test mock_asr    # the ASR table: transcribe replaces synthesize
-.venv/bin/agent-voice engines test kokoro     # CPU engine, needs the downloaded weights
+.venv/bin/agent-voice engines test kokoro     # needs the downloaded weights
+.venv/bin/agent-voice engines test libra_tts  # CUDA default on NVIDIA
 .venv/bin/agent-voice engines test phonon     # CPU ASR engine, needs the downloaded weights
 
 # environment + client onboarding
@@ -114,7 +116,8 @@ AGENT_VOICE_RUN_GPU_TESTS=1 uv run pytest -v -m gpu -o addopts=""
 # and never unlocks an unsupported one. --dry-run prints the resolved project + argv.
 .venv/bin/agent-voice engines install kokoro
 .venv/bin/agent-voice engines install qwen3_tts --device cpu
-.venv/bin/agent-voice engines install kokoro --device cuda --experimental
+.venv/bin/agent-voice engines install kokoro --device cuda
+.venv/bin/agent-voice engines install libra_tts
 .venv/bin/agent-voice engines install qwen3_tts --device rocm --experimental --dry-run  # resolves variants/rocm (lock only; not run here)
 
 # speech in: in-process, no daemon, no GPU (16 kHz WAV extraction happens once)
@@ -303,5 +306,5 @@ fastmcp) are legitimately present.
 - **`kind` decides the method, never the caller.** Routing checks it in exactly two places —
   `resolve_target` (refuses an ASR engine for speech) and `resolve_asr_target` (refuses a TTS
   engine for transcription) — so a wrong-kind request is a clear `BAD_REQUEST`, not a worker crash.
-- All six engines are plugins. A core change that names one engine id (`kokoro`, `phonon`, …) is a
+- All engines are plugins. A core change that names one engine id (`kokoro`, `phonon`, …) is a
   bug unless the id is a test fixture; capability questions go through the manifest.

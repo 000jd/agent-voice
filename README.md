@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="frontend/src/lib/assets/favicon.svg" width="80" height="80" alt="Agent Voice waveform logo">
+
 # agent-voice
 
 **Local speech studio and daemon for voice cloning, narration, transcription, and dubbing.** Work in the [browser Studio](#browser-studio) or automate the same workflows over MCP and HTTP.
@@ -12,7 +14,7 @@
 
 > **Status: Beta (v0.7.0).** Install with one command, then let `agent-voice setup`
 > detect the hardware. Linux + NVIDIA CUDA is verified on an RTX 4060 Ti 16 GB (driver
-> 580.178.04, torch 2.11.0+cu128); the CPU engines are verified everywhere. Apple-silicon
+> 580.178.04, torch 2.11.0+cu128). CPU verification was done on Linux. Apple-silicon
 > MPS, AMD ROCm and Windows are **experimental/unverified** — see the
 > [device support matrix](#device-support).
 
@@ -38,10 +40,10 @@ Agents get compact JSON, artifact paths, or PCM streams through the same daemon.
 |---|---|
 | **Daemon** | FastAPI + FastMCP, Python 3.12, core venv installs **no torch** |
 | **Browser Studio** | Saved scripts, batch narration, voice cloning and design, chapter markers, subtitle editing, and dubbing |
-| **Engines** | `mock` (CPU tone generator), `kokoro` (82M TTS, **CPU default**), `qwen3_tts` (official), `qwen3_tts_fast` (CUDA graphs), `phonon` (ASR, **CPU default**), `mock_asr` (ASR, no deps) |
+| **Engines** | `mock` (CPU tone generator), `kokoro` (82M TTS), `libra_tts` (multilingual preset voices), `qwen3_tts` (official), `qwen3_tts_fast` (CUDA graphs), `phonon` (ASR, **CPU default**), `mock_asr` (ASR, no deps) |
 | **Kinds** | `kind: tts` speaks, `kind: asr` listens; `device: cpu` engines never take the GPU slot |
 | **Devices** | `auto` · `cpu` · `cuda` · `mps` · `rocm`, per engine — `AGENT_VOICE_DEVICES`, or `engines install <id> --device` to pick the lock root |
-| **Voice modes** | clone a 3–10 s clip · nine Qwen preset speakers · eight Kokoro voices · design a voice from words |
+| **Voice modes** | clone a 3–10 s clip · Qwen, Kokoro and Libra preset speakers · design a voice from words |
 | **Zero-GPU option** | Kokoro-82M (TTS) on **`device=cpu`**: **0 MB VRAM**, native 24 kHz, **3.4–5.2× real time**, 1.37 GB RSS |
 | **Transcription** | Phonon-2.5 on the **CPU**: 25 languages, **0 MB VRAM**, **≈42–48× real time** on a Ryzen 7 5700X, 156 MB download |
 | **Dubbing** | Two-stage: `dub prepare` (transcribe + speaker ref) → agent translates → `dub render` (speak in the original slots) |
@@ -80,7 +82,8 @@ metadata does not claim it.
 
 | Engine | `cpu` | `cuda` | `mps` | `rocm` |
 |---|---|---|---|---|
-| `kokoro` | **verified here** | experimental | experimental | unsupported |
+| `kokoro` | **verified here** | **verified here** | experimental | unsupported |
+| `libra_tts` | experimental | **verified here** | unsupported | unsupported |
 | `phonon` | **verified here** | unsupported — container only | experimental | unsupported |
 | `qwen3_tts` | **verified here** | **verified here** | experimental | experimental |
 | `qwen3_tts_fast` | unsupported — CUDA-only package | **verified here** | unsupported | unsupported |
@@ -250,41 +253,37 @@ So switching a device **reinstalls that engine's venv**:
 AGENT_VOICE_DEVICE=cpu agent-voice serve                          # global preference
 AGENT_VOICE_DEVICES="kokoro=cpu,qwen3_tts=cuda" agent-voice serve # per engine
 agent-voice engines install qwen3_tts --device cpu                # choose the lock root
-agent-voice engines install kokoro --device cuda --experimental   # an experimental pair
+agent-voice engines install kokoro                               # CUDA on NVIDIA, CPU fallback
 agent-voice engines install <id> --device <d> --dry-run            # what would it sync?
 ```
 
 Resolution order is `AGENT_VOICE_DEVICES[engine]` → a non-`auto` `AGENT_VOICE_DEVICE` →
 the manifest's `default_device` → the host's accelerator, then validated against both the
-manifest's `supported_devices` and what the host can actually serve. A mismatch is an
-actionable `BAD_REQUEST`, never a silent reassignment — so on a CPU-only or
-Apple-silicon box you pin `AGENT_VOICE_DEVICE=cpu` (or
-`AGENT_VOICE_DEVICES=qwen3_tts=cpu`), which `agent-voice setup` does for you when its
-recommendation differs from a manifest default. `auto` never selects an `experimental`
-pair where a verified default exists, and an `unsupported` pair is refused even with
-`--experimental`. `--experimental` only grants permission — a pair also needs a shipped
+manifest's `supported_devices` and what the host can actually serve. On NVIDIA,
+Kokoro, Libra and both Qwen engines default to CUDA. If an implicit default
+is unavailable, `auto` prefers a verified fallback supported by the host.
+An explicit incompatible device returns `BAD_REQUEST`. The installer uses
+the same device resolution when run without `--device`. Experimental installs
+require `--experimental` and a shipped
 variant project and lock, so `engines install … --device rocm` says exactly which
 variants this checkout has if it has none. Only one variant per engine is resident at a
 time; a venv holding the
 wrong torch build for the resolved device is a clear `409 ENGINE_NOT_INSTALLED` naming
 the reinstall command, not a crash. The **0 MB claim holds only for `device=cpu`**:
-`kokoro` and `phonon` on cuda/mps report real memory and are experimental. Details and the
+Accelerator variants report device memory when available. Details and the
 proven index URLs: [docs/engines.md](docs/engines.md#device-variants) and
 [docs/config.md](docs/config.md#hardware).
 
 ## Quickstart: CPU, Kokoro engine
 
-Kokoro-82M is a real speech engine that needs **no GPU** on its shipped variant: the
-manifest declares `device: cpu`, its venv installs CPU-only torch from the `pytorch-cpu`
-index, and the worker passes `device="cpu"` to `KPipeline` (whose default would
-auto-select CUDA on a GPU box). `engines install kokoro --device cuda --experimental`
-swaps that venv for a CUDA build; that pair is experimental, and only the `cpu` variant
-may claim 0 MB of VRAM.
+Kokoro-82M defaults to CUDA on NVIDIA hosts. Its CPU variant uses the
+`pytorch-cpu` index and consumes 0 MB of VRAM. To use the CPU variant on an
+NVIDIA host, install it explicitly and set `AGENT_VOICE_DEVICES=kokoro=cpu`.
 
 ```bash
-uv run agent-voice engines install kokoro
+uv run agent-voice engines install kokoro --device cpu
 uv run agent-voice models download kokoro kokoro-82m    # 363 MB, once
-AGENT_VOICE_DEFAULT_ENGINE=kokoro uv run agent-voice serve
+AGENT_VOICE_DEVICES=kokoro=cpu AGENT_VOICE_DEFAULT_ENGINE=kokoro uv run agent-voice serve
 curl -s -X POST localhost:8000/v1/agent/speak \
   -H 'content-type: application/json' \
   -d '{"text":"Zero GPU, twenty-four kilohertz.","speaker":"af_heart"}'
@@ -295,13 +294,34 @@ curl -s -X POST localhost:8000/v1/agent/speak \
 time**, 1.37 GB peak RSS and **0 MB VRAM**, streamed natively at 24 kHz. No cloning,
 no voice design, no `instruct` — Kokoro is a preset-timbre engine, which is why it
 is cheap to run. Details:
-[docs/engines.md](docs/engines.md#kokoro-82m-the-cpu-engine).
+[docs/engines.md](docs/engines.md#kokoro-82m).
 
 The dependency-free `mock` engine is the other CPU option and the fastest way to
 verify the plumbing (`AGENT_VOICE_DEFAULT_ENGINE=mock`); `mock-custom` answers
 `speaker=` and `mock-design` answers `design_voice`, so the whole routing surface is
 testable without a GPU:
 `uv run agent-voice voices design probe --engine mock --model mock-design --instruct "quiet and precise"`.
+
+## Quickstart: multilingual speech with Libra TTS
+
+Libra TTS has eight preset voices, each speaking 16 languages. The model uses
+CUDA by default on NVIDIA hosts. Run the install and the conformance test
+below. The first model load fetches the CUDA weights.
+
+```bash
+uv run agent-voice engines install libra_tts
+uv run agent-voice engines test libra_tts
+```
+
+In Studio, open **Speak**, search the voice picker for **Libra**, then choose
+a preset voice and language. Agents can make the same request directly:
+
+```python
+speak(text="Buenos días.", engine="libra_tts", speaker="nina", language="Spanish", instruct="warm")
+```
+
+The [Libra engine guide](docs/engines.md#libra-tts) lists every voice and
+language, the named styles and the experimental CPU install.
 
 ## Quickstart: transcribe
 
@@ -515,6 +535,11 @@ served by the daemon at `/ui` from release package data. It is a REST client of 
 same daemon; Python users never need Node or Bun to install or run `agent-voice`.
 `agent-voice serve --no-ui` or `AGENT_VOICE_UI=off` disables it.
 
+Open <http://127.0.0.1:8000/ui/> with the default settings. If that port is
+occupied, set `AGENT_VOICE_PORT` to a free port in `.env` and restart the
+daemon. The API and Studio share that port. See the
+[autostart instructions](docs/install/agent.md#autostart) to run it at boot.
+
 - **Speak** autosaves named scripts, renders multi-speaker batches, and retries
   individual lines using cached audio for the other lines. Audition and approve
   a take per line, or import Markdown headings and export a chaptered M4B audiobook.
@@ -571,7 +596,7 @@ mount and package-data layout.
 |---|---|
 | [docs/api.md](docs/api.md) | Every endpoint (speech in and out), markup grammar, auth rules, MCP tools, `server_info`, return fields, scripts/timings, scoped lexicon |
 | [docs/config.md](docs/config.md) | Every environment variable with its default and effect, the hardware/device settings, the `[PATH]` table and `.env` loading precedence |
-| [docs/engines.md](docs/engines.md) | Kokoro and Phonon on CPU, five Qwen checkpoints, three modes, preset speakers, design→clone, `kind`/`device`, **device variants**, adding an engine, GPU lifecycle |
+| [docs/engines.md](docs/engines.md) | Libra, Kokoro, Qwen and Phonon, preset speakers, device variants, adding engines, GPU lifecycle |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | espeak-ng, Phonon install, `sidechaincompress`, spaCy model, CPU wheels, CUDA capture, tokenizer pin, ffmpeg, `doctor`, `PATH_OUTSIDE_BASE`, stale device variants, `AGENT_VOICE_HOME`, common errors |
 | [docs/install/one-command.md](docs/install/one-command.md) | The `curl \| sh` / `irm \| iex` installers, every flag, `agent-voice setup`, uninstall, where your data lives |
 | [docs/install/agent.md](docs/install/agent.md) | MCP client configs, HTTP MCP, LangChain/OpenAI, systemd and Windows autostart, home anchoring |

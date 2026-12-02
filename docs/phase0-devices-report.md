@@ -901,7 +901,7 @@ package metadata or code says it cannot work.
 | **`(qwen3_tts, cpu)`** | **verified here** | **Experiment 7**: real synthesis at model level *and* through the worker over IPC, `torch 2.15.0+cpu`, `float32`, valid 24 kHz audio (2.40 s / 1.76 s, mean −23.4 / −19.9 dB), 0.196–0.22× realtime, 5.55 GiB peak RSS. Requires the Wave 2 `device_map` change; the committed worker hardcodes `cuda:0` (`worker.py:193-200`). |
 | `(qwen3_tts, mps)` | experimental | Lock producible from Linux (94 packages, `torch 2.15.0` `macosx_14_0_arm64`). No Mac; `device_map="mps"` never executed. |
 | `(qwen3_tts, rocm)` | experimental | Lock producible (`torch 2.15.0+rocm7.14`, 123 packages) with a **non-explicit** index + `linux`/`x86_64` environments. No AMD GPU; nothing installed or run. |
-| `(kokoro, cuda)` | experimental | `KPipeline(device="cuda")` exists (`kokoro/pipeline.py:70,78`) but no CUDA torch build was installed for kokoro; 0 MB assertions are CPU-only. |
+| `(kokoro, cuda)` | verified here | December 2026 CUDA retest below. |
 | `(kokoro, mps)` | experimental | `pipeline.py:78` documents only `'cuda'` or `'cpu'`; `mps` is not a documented value. Untested; must not ship without a mocked test at minimum. |
 | `(phonon, mps)` | experimental | `fermion-research[mlx]` extra exists (METADATA lines 44–47) and maps to `FERMION_DEVICE=mlx`; never executed on Apple silicon. |
 | `(qwen3_tts_fast, cpu)` | unsupported | METADATA line 46: "The Torch backend requires an NVIDIA GPU with CUDA"; `torch.cuda.CUDAGraph` at `predictor_graph.py:189`, `talker_graph.py:133`. |
@@ -1016,3 +1016,22 @@ Sources: [PyTorch previous versions](https://pytorch.org/get-started/previous-ve
 [PyTorch ROCm 7.14 wheel index](https://download.pytorch.org/whl/rocm7.14),
 [uv project environments](https://docs.astral.sh/uv/concepts/projects/config/#project-environment-path),
 [uv indexes](https://docs.astral.sh/uv/concepts/indexes/).
+
+## December 2026 CUDA retest
+
+On December 2, 2026, the Pop!_OS reference host with an RTX 4060 Ti (16 GB)
+ran Kokoro 0.9.4 from the locked CUDA variant with PyTorch 2.11.0+cu128.
+`agent-voice engines test kokoro` passed all seven IPC v1 checks, including
+synthesis and streaming. After restarting the daemon with the manifest default
+set to CUDA and no per-engine override, `POST /v1/agent/speak` with `af_heart`
+returned 2.90 seconds of audio. `GET /v1/gpu` reported `cuda` for the Kokoro
+worker and 552 MiB allocated. The same REST smoke check produced audio with
+both Qwen3-TTS engines on their existing CUDA variants.
+
+On the same host, Libra TTS 0.1.1 ran from its CUDA variant with PyTorch
+2.11.0+cu128. Through the restarted server, English (`nina`, `warm`) and
+Spanish (`jon`, `calm`) produced 4.16 and 3.76 seconds of audio respectively.
+The Libra worker reported `cuda` and 1,123 MiB allocated for both renders.
+`HF_HUB_OFFLINE=1 agent-voice engines test libra_tts` passed all seven IPC v1
+checks with the model files cached, including emulated streaming. Its cancel
+reply was `cancelled=False`. Libra's CPU path remains experimental.

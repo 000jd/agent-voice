@@ -1,0 +1,26 @@
+engine_id: libra_tts
+display_name: Libra TTS (0.3B)
+backend_name: libra-tts
+backend_version: "0.1.1"
+protocol_version: 1
+venv_python: .venv/bin/python
+device: gpu
+default_device: cuda
+supported_devices: [cpu, cuda]
+capabilities:
+  streaming: false
+  pcm_native: false
+  voice_clone: false
+  custom_voice: true
+  voice_design: false
+  instruct_control: true
+  languages: [Auto, English, Chinese, Japanese, Korean, German, French, Spanish, Italian, Portuguese, Russian, Arabic, Hindi, Punjabi, Bengali, Urdu, Indonesian]
+models:
+  - alias: libra-tts-0.3b
+    hf_repo: Ekam/Libra-TTS
+    quality_tier: fast
+    est_vram_gb: 3.6
+    default: true
+    mode: custom_voice
+    supports_instruct: true
+    preset_speakers: [nina, sofia, aliya, maya, omar, jon, bob, sam]

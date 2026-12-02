@@ -200,7 +200,7 @@ different lock roots.
 
 ```bash
 agent-voice engines install qwen3_tts --device cpu              # verified
-agent-voice engines install kokoro --device cuda --experimental # experimental
+agent-voice engines install kokoro --device cuda
 agent-voice engines install <id> --device <d> --dry-run         # which project would it sync?
 ```
 
@@ -215,8 +215,8 @@ agent-voice engines install <id> --device <d> --dry-run         # which project 
 - Switching the device of an installed engine **replaces that engine's venv**. Only one
   variant per engine is resident at a time, and the manager's torch probe turns a stale
   variant into a clear `409 ENGINE_NOT_INSTALLED` naming the reinstall command.
-- The **0 MB VRAM** claim holds for `device=cpu` only. `kokoro` and `phonon` on cuda/mps
-  report real memory and are `experimental`.
+- The **0 MB VRAM** claim holds for `device=cpu` only. Accelerator variants
+  report device memory when available.
 
 The proven index URLs and the variant layout are in
 [../engines.md](../engines.md#device-variants); the settings are in

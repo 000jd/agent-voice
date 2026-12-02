@@ -197,7 +197,7 @@ async def _run_install(ctx, engine_id: str, job_id: str, *, device: str = "auto"
             engine_id=engine_id,
             directory=record.directory,
             manifest=record.manifest,
-            device=device,
+            device=ctx.workers.resolved_device(engine_id, record) if device == "auto" else device,
             allow_experimental=False,
             uv=uv or "uv",
         )

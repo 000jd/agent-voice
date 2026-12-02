@@ -112,11 +112,27 @@ Routing rules worth knowing before you guess:
 **Nine preset speakers** (Qwen CustomVoice checkpoints): `Vivian`, `Serena`, `Uncle_Fu`,
 `Dylan`, `Eric`, `Ryan`, `Aiden`, `Ono_Anna`, `Sohee`.
 
-**Eight Kokoro voices** (the CPU engine): `af_heart`, `af_bella`, `af_sarah`, `am_adam`,
+**Eight Kokoro voices**: `af_heart`, `af_bella`, `af_sarah`, `am_adam`,
 `am_michael`, `bf_emma`, `bm_george`, `bm_lewis`. `speak(speaker="af_heart")` works with no
 reference clip at all. Kokoro is `custom_voice` only: it cannot clone and cannot design, so
 on a Kokoro-only install `voice=` has nothing to clone from and `instruct=`-alone has no
 design checkpoint. Use a preset voice there, and say so if the task really needs cloning.
+
+**Libra TTS** (`engine="libra_tts"`, model `libra-tts-0.3b`) has eight preset
+voices: `nina`, `sofia`, `aliya`, `maya`, `omar`, `jon`, `bob`, `sam`. Each
+speaks English, Chinese, Japanese, Korean, German, French, Spanish, Italian,
+Portuguese, Russian, Arabic, Hindi, Punjabi, Bengali, Urdu and Indonesian. Set
+`language` explicitly for Latin-script languages other than English; `Auto`
+detects script and treats Latin script as English. It cannot clone or design
+voices. With a speaker, `instruct` accepts one named style: `warm`, `cheerful`,
+`excited`, `sad`, `frightened`, `calm`, `serious`, `wry`, `tender`,
+`whispering`, `dramatic`, or `documentary`.
+
+Libra defaults to CUDA on NVIDIA hosts. Install it with
+`agent-voice engines install libra_tts` on NVIDIA, or
+`agent-voice engines install libra_tts --device cpu --experimental` for CPU.
+The first model load downloads weights; streaming is emulated after the complete
+decode, and a running decode cannot be interrupted by Libra's public API.
 
 ### Clone a reference clip — only when `voices_count == 0`
 

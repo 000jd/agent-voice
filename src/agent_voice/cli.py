@@ -1876,7 +1876,7 @@ def engines_install(
     import subprocess
 
     from .engine_registry import EngineRegistry, clear_torch_probe_cache
-    from .hardware import describe_torch
+    from .hardware import describe_torch, detect_hardware, resolve_device
     from .schemas import AgentVoiceError
     from .setup_wizard import plan_engine_install, write_variant_stamp
 
@@ -1885,6 +1885,8 @@ def engines_install(
     try:
         record = registry.get(engine_id)
         uv = shutil.which("uv")
+        if device == "auto":
+            device = resolve_device(engine_id, record.manifest, settings, detect_hardware())
         plan = plan_engine_install(
             engine_id=engine_id,
             directory=record.directory,
@@ -2712,7 +2714,15 @@ async def _run_conformance(*, record, registry, settings) -> list[_Step]:
 
         # -- stream + cancel --------------------------------------------
         # A long text, so the cancel reliably lands while audio is still coming.
-        stream_text = " ".join(["conformance"] * 60)
+        # An emulated stream emits only after the entire decode. Keep its probe
+        # short enough to exercise the PCM path without waiting for a long
+        # utterance that cannot produce an early chunk.
+        native_streaming = bool(hello.get("capabilities", {}).get("streaming"))
+        stream_text = (
+            " ".join(["conformance"] * 60)
+            if native_streaming
+            else "Testing the speech stream."
+        )
         try:
             voice_id = None
             if kind == "clone" and ref_wav:

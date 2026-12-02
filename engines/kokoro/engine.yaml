@@ -1,27 +1,22 @@
 engine_id: kokoro
-display_name: Kokoro (82M, CPU)
+display_name: Kokoro (82M)
 backend_name: kokoro
 backend_version: "0.9.4"
 protocol_version: 1
 venv_python: .venv/bin/python
 
-# The verified install is CPU: the canonical engine venv takes torch from the
-# explicit pytorch-cpu index, so no CUDA wheel (and no nvidia-*) can be present,
-# and the worker empties CUDA_VISIBLE_DEVICES *only* on the cpu path. Kokoro
-# 0.9.4 is device-agnostic, which is why cuda and mps are declared at all — but
-# neither was *run* on this release (only the CUDA variant's lock was produced,
-# from the cu128 index), so both stay experimental and `auto` never picks them.
+# The CPU install uses a dedicated torch index. The worker hides CUDA only
+# when the resolved device is CPU. CUDA uses the separate cu128 variant.
 #
 # Measured in docs/phase0-kokoro-report.md on the cpu path: 2.05 s load, 1.37 GB
 # peak RSS, 3.4-5.2x realtime on a Ryzen 7 5700X, 0 GPU memory. espeak-ng is the
 # English out-of-dictionary fallback (present at /usr/bin/espeak-ng on the
 # reference host).
 #
-# `device: cpu` is the scheduling class. Its absence was the v0.5.0 bug: the
-# schema default is `gpu`, so this engine took the single-accelerator slot while
-# holding 0 MB.
-device: cpu
-default_device: cpu
+# The manager schedules by the resolved device, so the CPU fallback still
+# runs outside the accelerator slot.
+device: gpu
+default_device: cuda
 supported_devices: [cpu, cuda, mps]
 
 capabilities:

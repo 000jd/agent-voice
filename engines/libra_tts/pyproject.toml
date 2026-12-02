@@ -1,0 +1,13 @@
+[project]
+name = "agent-voice-engine-libra-tts"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "libra-tts[onnx,ja] @ https://github.com/ekambrar100/Libra-TTS/archive/2642632179db91866041ba1a90d0988705217a09.zip",
+]
+
+[tool.uv]
+package = false
+
+[tool.agent-voice]
+device = "cpu"

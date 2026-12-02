@@ -327,6 +327,7 @@ def _settings(tmp_path: Path, **overrides) -> Settings:
         DATA_DIR=tmp_path / "data",
         ENGINES_DIR=ENGINES_DIR,
         AGENT_VOICE_DEFAULT_ENGINE=ENGINE_ID,
+        AGENT_VOICE_DEVICES={ENGINE_ID: "cpu"},
         MCP_BASE_PATH="",
     )
     base.update(overrides)
@@ -479,25 +480,22 @@ def test_manifest_reports_installed_engine_and_downloaded_weights():
 
 
 def test_manifest_declares_the_device_matrix():
-    """The manifest is the resolver's contract, readable without the engine.
-
-    v0.6.0 turned the runtime device into a real choice, but Kokoro's *verified*
-    pair is cpu: `device: cpu` is the scheduling class (its absence was the
-    v0.5.0 bug that let a 0 MB engine take the single-accelerator slot), `cpu` is
-    the default, and cuda/mps are declared as experimental.
-    """
+    """The manifest defaults to CUDA and still offers the CPU fallback."""
     manifest = EngineRegistry(ENGINES_DIR).get(ENGINE_ID).manifest
 
-    assert manifest.device == "cpu"
-    assert manifest.default_device == "cpu"
+    assert manifest.device == "gpu"
+    assert manifest.default_device == "cuda"
     assert list(manifest.supported_devices) == ["cpu", "cuda", "mps"]
     assert pair_level(ENGINE_ID, "cpu") == "verified"
-    assert pair_level(ENGINE_ID, "cuda") == "experimental"
+    assert pair_level(ENGINE_ID, "cuda") == "verified"
     assert pair_level(ENGINE_ID, "mps") == "experimental"
 
 
 @requires_engine
 def test_engine_venv_torch_sees_no_cuda():
+    variant = ENGINE_PYTHON.parent.parent / ".variant"
+    if variant.is_file() and "device=cpu" not in variant.read_text().splitlines():
+        pytest.skip("The installed Kokoro venv is an accelerator variant")
     script = (
         "import json, torch;"
         "print(json.dumps({'available': torch.cuda.is_available(),"
@@ -959,7 +957,7 @@ def test_engines_test_kokoro_passes_all_seven_steps():
         timeout=280,
         shell=False,
         check=False,
-        env=dict(os.environ),
+        env={**os.environ, "AGENT_VOICE_DEVICES": f"{ENGINE_ID}=cpu"},
     )
     output = f"{result.stdout}\n{result.stderr}"
     assert result.returncode == 0, output

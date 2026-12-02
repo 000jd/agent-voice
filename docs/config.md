@@ -88,7 +88,7 @@ versions — so switching an engine's device **reinstalls that engine's venv**:
 
 ```bash
 agent-voice engines install qwen3_tts --device cpu              # verified
-agent-voice engines install kokoro --device cuda --experimental # experimental
+agent-voice engines install kokoro --device cuda
 ```
 
 Only one variant per engine is resident at a time. A venv whose torch build cannot serve
@@ -100,8 +100,8 @@ calls `experimental` can still be refused until that variant is published —
 
 `qwen3_tts_fast` supports `cuda` only (its package requires an NVIDIA GPU), and `phonon`
 has no CUDA wheel at all — its NVIDIA path is a container and is not supported here. The
-**0 MB VRAM** claim belongs to `device=cpu` alone: `kokoro` and `phonon` on cuda/mps
-report real memory and are `experimental`.
+**0 MB VRAM** claim belongs to `device=cpu` alone: Accelerator variants report
+device memory when available.
 
 `agent-voice doctor` prints a `hardware` row (OS/arch, cores, RAM, accelerator) and a
 `device` row per installed engine with its resolved device and `verified`/`experimental`

@@ -350,9 +350,11 @@ def _resolve(
 @pytest.mark.parametrize(
     ("engine_id", "host", "expected"),
     [
-        ("kokoro", "cuda", "cpu"),
+        ("kokoro", "cuda", "cuda"),
         ("kokoro", "cpu", "cpu"),
         ("kokoro", "mps", "cpu"),
+        ("libra_tts", "cuda", "cuda"),
+        ("libra_tts", "cpu", "cpu"),
         ("phonon", "cuda", "cpu"),
         ("phonon", "cpu", "cpu"),
         ("phonon", "mps", "cpu"),
@@ -365,15 +367,7 @@ def _resolve(
 def test_auto_follows_the_manifest_default(
     registry: EngineRegistry, engine_id: str, host: str, expected: ComputeDevice
 ) -> None:
-    """`auto` picks the manifest default, never an experimental pair.
-
-    Kokoro/phonon declare cuda/mps as *experimental*; `auto` on a GPU host must
-    still land on their verified cpu default. Qwen3-TTS declares cuda, and a cuda
-    host answers cuda. On a host that cannot serve the declared default (Apple,
-    AMD, plain CPU) the fallback prefers a `verified` pair over an `experimental`
-    one — so qwen3_tts answers cpu there rather than silently opting into MPS or
-    ROCm, both of which are experimental for it.
-    """
+    """Use the declared default when the host can serve it, else the best fallback."""
     assert _resolve(registry, engine_id, HOSTS[host]()) == expected
 
 
@@ -488,8 +482,9 @@ def test_resolution_follows_this_host(
         assert qwen == "cpu"
         with pytest.raises(AgentVoiceError):
             _resolve(registry, "qwen3_tts_fast", this_host)
-    # CPU engines never move off cpu under `auto`.
-    assert _resolve(registry, "kokoro", this_host) == "cpu"
+    expected = "cuda" if this_host.accelerator == "cuda" else "cpu"
+    assert _resolve(registry, "kokoro", this_host) == expected
+    assert _resolve(registry, "libra_tts", this_host) == expected
     assert _resolve(registry, "phonon", this_host) == "cpu"
 
 
@@ -531,7 +526,8 @@ def test_worker_manager_resolves_each_engine(
     tmp_path: Path, registry: EngineRegistry
 ) -> None:
     cuda_manager = _manager(tmp_path / "cuda", registry, _cuda_host())
-    assert cuda_manager.resolved_device("kokoro") == "cpu"
+    assert cuda_manager.resolved_device("kokoro") == "cuda"
+    assert cuda_manager.resolved_device("libra_tts") == "cuda"
     assert cuda_manager.resolved_device("qwen3_tts") == "cuda"
     assert cuda_manager.resolved_device("qwen3_tts_fast") == "cuda"
 
@@ -941,6 +937,7 @@ def test_worker_device_manifests_declare_what_the_workers_can_do(
     """Guard rail: a resolver change must not outrun the shipped manifests."""
     expected: dict[str, list[str]] = {
         "kokoro": ["cpu", "cuda", "mps"],
+        "libra_tts": ["cpu", "cuda"],
         "phonon": ["cpu", "mps"],
         "qwen3_tts": ["cpu", "cuda", "mps", "rocm"],
         "qwen3_tts_fast": ["cuda"],
@@ -951,7 +948,7 @@ def test_worker_device_manifests_declare_what_the_workers_can_do(
         manifest: EngineManifest = registry.get(engine_id).manifest
         assert list(manifest.supported_devices) == devices, engine_id
     # CPU-only engines must not claim the accelerator slot any more.
-    assert registry.get("kokoro").manifest.device == "cpu"
+    assert registry.get("phonon").manifest.device == "cpu"
     assert registry.get("mock").manifest.device == "cpu"
 
 

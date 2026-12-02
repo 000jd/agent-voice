@@ -154,13 +154,14 @@ def hf_model_downloaded(hf_repo: str) -> bool:
                         return True
                 except OSError:
                     continue
-        # Some repos nest weights (e.g. speech_tokenizer/).
-        for nested in revision.rglob("*.safetensors"):
-            try:
-                if nested.resolve().stat().st_size > 0:
-                    return True
-            except OSError:
-                continue
+        # Some repos nest model weights or ONNX graphs in subdirectories.
+        for pattern in ("*.safetensors", "*.onnx"):
+            for nested in revision.rglob(pattern):
+                try:
+                    if nested.resolve().stat().st_size > 0:
+                        return True
+                except OSError:
+                    continue
     return False
 
 

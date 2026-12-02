@@ -320,7 +320,7 @@ claim it, so shipping a variant would be a lie with a lock file attached.
 | `qwen3_tts_fast` on `rocm` | there is **no ROCm or HIP claim anywhere** in the installed distribution | Use `qwen3_tts` on `rocm` (experimental) |
 | `phonon` on `cuda` | phonon's NVIDIA path is the `ghcr.io/fermionresearch/phonon-cuda` **container**, not a wheel; `load_speech` takes no device kwarg | Run Phonon CPU as designed; use the container separately if you want GPU ASR |
 | `phonon` on `rocm` | no such extra exists | CPU |
-| `kokoro` on `rocm` | `KPipeline` documents only `cuda`/`cpu`; ROCm is not a claimed backend | CPU, or `cuda` (experimental) |
+| `kokoro` on `rocm` | `KPipeline` documents only `cuda`/`cpu`; ROCm is not a claimed backend | CPU, or CUDA |
 | any mock engine on `cuda`/`mps`/`rocm` | CPU-only by construction | CPU |
 
 **Fix.** Pick a pair that is `verified here` or `experimental` in the
@@ -328,7 +328,7 @@ claim it, so shipping a variant would be a lie with a lock file attached.
 An `experimental` pair installs with `--experimental` — and is never selected by `auto`:
 
 ```bash
-uv run agent-voice engines install kokoro --device cuda --experimental
+uv run agent-voice engines install kokoro --device cuda
 ```
 
 `--experimental` grants permission, not a lock. The refusal names the variants this
